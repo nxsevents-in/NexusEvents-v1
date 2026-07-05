@@ -3,17 +3,39 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 
 type ShaderGradientSectionBackgroundProps = {
   drift?: "left" | "right";
+  /** Opacity of the black wash layered over the shader (0-1). Lower = brighter. */
+  dim?: number;
+  /** Shader brightness multiplier passed straight to the ShaderGradient uniform. */
+  brightness?: number;
+  /** Extra saturation applied to the shader canvas via CSS filter. */
+  saturation?: number;
+  /** Opacity of the shader canvas layer (0-1). Higher = more visible gradient. */
+  shaderOpacity?: number;
+  /** Strength of the bottom dark vignette (0 = none, 1 = full). */
+  vignetteStrength?: number;
 };
 
 const ShaderGradientSectionBackground = ({
   drift = "left",
+  dim = 0,
+  brightness = 1.1,
+  saturation = 1.12,
+  shaderOpacity = 0.6,
+  vignetteStrength = 1,
 }: ShaderGradientSectionBackgroundProps) => {
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-black" aria-hidden="true">
+    <div
+      className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-black"
+      aria-hidden="true"
+    >
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_10%_24%,rgba(255,80,5,0.42),transparent_44%),radial-gradient(ellipse_at_72%_12%,rgba(219,186,149,0.22),transparent_42%),radial-gradient(ellipse_at_92%_72%,rgba(208,188,225,0.2),transparent_46%)]" />
-      <div className="absolute inset-[-18%] opacity-60 mix-blend-screen [filter:saturate(1.12)_contrast(1.08)]">
+      <div
+        className="absolute inset-[-18%] mix-blend-screen"
+        style={{ opacity: shaderOpacity }}
+        style={{ filter: `saturate(${saturation}) contrast(1.08)` }}
+      >
         <ShaderGradientCanvas
           pixelDensity={0.8}
           fov={45}
@@ -38,7 +60,7 @@ const ShaderGradientSectionBackground = ({
             grain="on"
             grainBlending={0.22}
             lightType="3d"
-            brightness={1.2}
+            brightness={brightness}
             reflection={0.1}
             shader="defaults"
             cAzimuthAngle={drift === "left" ? 180 : 220}
@@ -57,8 +79,13 @@ const ShaderGradientSectionBackground = ({
           />
         </ShaderGradientCanvas>
       </div>
-      <div className="absolute inset-0 bg-black/72" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(255,80,5,0.24),transparent_36%),linear-gradient(180deg,rgba(0,0,0,0.36)_0%,rgba(0,0,0,0.88)_84%)]" />
+      <div className="absolute inset-0 bg-black" style={{ opacity: dim }} />
+      <div
+        className="absolute inset-0"
+        style={{
+          background: `radial-gradient(circle at 50% 0%,rgba(255,80,5,0.24),transparent 36%), linear-gradient(180deg,rgba(0,0,0,${0.36 * vignetteStrength}) 0%,rgba(0,0,0,${0.88 * vignetteStrength}) 84%)`,
+        }}
+      />
     </div>
   );
 };

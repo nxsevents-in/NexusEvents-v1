@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 100" fill="none">
+  <defs>
+    <filter id="soften" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" />
+    </filter>
+  </defs>
+  <path
+    d="M14 58 C 90 26, 170 82, 250 50 S 410 22, 490 54 S 566 70, 586 46"
+    stroke="#fff"
+    stroke-width="46"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    filter="url(#soften)"
+  />
+</svg>

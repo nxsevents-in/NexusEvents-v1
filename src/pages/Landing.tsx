@@ -44,9 +44,7 @@ const proofColumns = [
   { label: "Checked in", value: "918", icon: QrCode },
 ];
 
-const trustPoints = [
-  
-];
+const trustPoints = [];
 
 const operatingFlow = [
   {
@@ -74,10 +72,16 @@ const operatingFlow = [
 const buttonMotion =
   "transition-[border-color,background-color,color,transform,opacity] duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98]";
 
-const GradientSectionBackground = lazy(() => import("@/components/ShaderGradientSectionBackground"));
+const GradientSectionBackground = lazy(
+  () => import("@/components/ShaderGradientSectionBackground"),
+);
+const HeroWordScribble = lazy(() => import("@/components/HeroWordScribble"));
 
 const GradientSectionFallback = () => (
-  <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-black" aria-hidden="true">
+  <div
+    className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-black"
+    aria-hidden="true"
+  >
     <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_10%_24%,rgba(255,80,5,0.42),transparent_44%),radial-gradient(ellipse_at_72%_12%,rgba(219,186,149,0.22),transparent_42%),radial-gradient(ellipse_at_92%_72%,rgba(208,188,225,0.2),transparent_46%)]" />
     <div className="absolute inset-0 bg-black/72" />
     <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(255,80,5,0.24),transparent_36%),linear-gradient(180deg,rgba(0,0,0,0.36)_0%,rgba(0,0,0,0.88)_84%)]" />
@@ -127,12 +131,27 @@ const Landing = () => {
 
         <div className="flex min-h-[100svh] items-end px-5 pb-14 pt-24 sm:px-8 sm:pb-16 lg:px-[clamp(2rem,8vw,9rem)] lg:pb-[8vh]">
           <div className="max-w-[44rem]">
+            <img
+              src="/assets/images/branding/logo.svg"
+              alt="Nexus Events logo"
+              className="mb-5 h-10 w-10 sm:h-12 sm:w-12"
+              draggable={false}
+            />
             <h1 className="max-w-[13ch] font-domaine text-[2.35rem] font-medium leading-[0.98] text-white sm:text-[3.75rem] lg:text-[4.35rem] xl:text-[4.75rem]">
-              Discover <span className="nexus-moving-gradient-word">events</span> like never before.
+              Discover{" "}
+              <span className="relative isolate inline-block">
+                <Suspense fallback={null}>
+                  <HeroWordScribble />
+                </Suspense>
+                <span className="relative mix-blend-difference text-white">
+                  events
+                </span>
+              </span>{" "}
+              like never before.
             </h1>
 
             <p className="mt-5 max-w-[62ch] text-sm leading-6 text-[var(--color-bone-white)] sm:text-base sm:leading-7">
-              Find the rooms, workshops, and nights worth showing up for. 
+              Find the rooms, workshops, and nights worth showing up for.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -162,21 +181,26 @@ const Landing = () => {
         <ShaderBackground drift="right" />
         <div className="relative z-10 mx-auto grid max-w-[1200px] gap-14 lg:grid-cols-[0.82fr_1.18fr] lg:items-start">
           <div className="max-w-xl">
-            <p className="text-sm font-medium text-[var(--color-ash-gray)]">What hosts see</p>
+            <p className="text-sm font-medium text-[var(--color-ash-gray)]">
+              What hosts see
+            </p>
             <h2 className="mt-5 font-gilroy text-4xl font-extrabold leading-[1.04] text-white sm:text-5xl">
               Every registration has a visible state.
             </h2>
             <p className="mt-6 text-base leading-7 text-[var(--color-ash-gray)] sm:text-lg sm:leading-8">
               A trustworthy event platform does not hide the operational layer.
-      
             </p>
           </div>
 
           <div className="nexus-glass-panel rounded-2xl">
             <div className="nexus-glass-content flex items-center justify-between gap-4 border-b border-white/[0.12] px-5 py-4">
               <div>
-                <p className="text-sm font-medium text-white">Registration ledger</p>
-                <p className="mt-1 text-sm text-[var(--color-ash-gray)]">Live room state</p>
+                <p className="text-sm font-medium text-white">
+                  Registration ledger
+                </p>
+                <p className="mt-1 text-sm text-[var(--color-ash-gray)]">
+                  Live room state
+                </p>
               </div>
               <div className="flex items-center gap-2 rounded-md border border-white/[0.16] bg-black/[0.24] px-3 py-1.5 text-sm text-[var(--color-bone-white)]">
                 <span className="h-2 w-2 rounded-full bg-[var(--success)]" />
@@ -208,7 +232,9 @@ const Landing = () => {
                         "h-2 w-2 rounded-full",
                         row.tone === "success" ? "bg-[var(--success)]" : "",
                         row.tone === "info" ? "bg-[var(--info)]" : "",
-                        row.tone === "violet" ? "bg-[var(--color-iris-violet)]" : "",
+                        row.tone === "violet"
+                          ? "bg-[var(--color-iris-violet)]"
+                          : "",
                       ].join(" ")}
                     />
                     {row.state}
@@ -224,9 +250,16 @@ const Landing = () => {
             <div className="nexus-glass-content grid gap-px border-t border-white/10 bg-white/10 sm:grid-cols-3">
               {proofColumns.map((item) => (
                 <div key={item.label} className="nexus-glass-cell p-5">
-                  <item.icon className="h-5 w-5 text-[var(--color-ash-gray)]" aria-hidden="true" />
-                  <p className="mt-5 text-2xl font-semibold text-white">{item.value}</p>
-                  <p className="mt-1 text-sm text-[var(--color-ash-gray)]">{item.label}</p>
+                  <item.icon
+                    className="h-5 w-5 text-[var(--color-ash-gray)]"
+                    aria-hidden="true"
+                  />
+                  <p className="mt-5 text-2xl font-semibold text-white">
+                    {item.value}
+                  </p>
+                  <p className="mt-1 text-sm text-[var(--color-ash-gray)]">
+                    {item.label}
+                  </p>
                 </div>
               ))}
             </div>
@@ -251,19 +284,26 @@ const Landing = () => {
               Let discovery feel emotional. Keep entry operational.
             </h2>
             <p className="mt-6 max-w-[62ch] text-base leading-7 text-[var(--color-bone-white)] sm:text-lg sm:leading-8">
-              Attendees should feel confident before they arrive. 
+              Attendees should feel confident before they arrive.
             </p>
 
             <div className="mt-10 divide-y divide-white/15 border-y border-white/15">
               {trustPoints.map((point) => (
-                <div key={point.title} className="grid gap-3 py-5 sm:grid-cols-[28px_1fr]">
+                <div
+                  key={point.title}
+                  className="grid gap-3 py-5 sm:grid-cols-[28px_1fr]"
+                >
                   <CheckCircle2
                     className="mt-1 h-5 w-5 text-[var(--color-iris-violet)]"
                     aria-hidden="true"
                   />
                   <div>
-                    <h3 className="text-base font-semibold text-white">{point.title}</h3>
-                    <p className="mt-2 text-sm leading-6 text-[var(--color-bone-white)]/80">{point.body}</p>
+                    <h3 className="text-base font-semibold text-white">
+                      {point.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-6 text-[var(--color-bone-white)]/80">
+                      {point.body}
+                    </p>
                   </div>
                 </div>
               ))}
@@ -276,7 +316,9 @@ const Landing = () => {
         <ShaderBackground drift="left" />
         <div className="relative z-10 mx-auto max-w-[1200px]">
           <div className="max-w-2xl">
-            <p className="text-sm font-medium text-[var(--color-ash-gray)]">Host operating loop</p>
+            <p className="text-sm font-medium text-[var(--color-ash-gray)]">
+              Host operating loop
+            </p>
             <h2 className="mt-5 font-gilroy text-4xl font-extrabold leading-[1.04] text-white sm:text-5xl">
               From publish to proof, one quiet rhythm.
             </h2>
@@ -284,20 +326,30 @@ const Landing = () => {
 
           <div className="nexus-glass-panel mt-16 grid gap-px rounded-2xl lg:grid-cols-4">
             {operatingFlow.map((item, index) => (
-              <article key={item.title} className="nexus-glass-content nexus-glass-cell min-h-[260px] p-6">
+              <article
+                key={item.title}
+                className="nexus-glass-content nexus-glass-cell min-h-[260px] p-6"
+              >
                 <div className="flex items-center justify-between gap-4">
-                  <span className="text-sm text-[var(--color-ash-gray)]">Step {index + 1}</span>
-                  <item.icon className="h-5 w-5 text-[var(--color-ash-gray)]" aria-hidden="true" />
+                  <span className="text-sm text-[var(--color-ash-gray)]">
+                    Step {index + 1}
+                  </span>
+                  <item.icon
+                    className="h-5 w-5 text-[var(--color-ash-gray)]"
+                    aria-hidden="true"
+                  />
                 </div>
-                <h3 className="mt-16 text-2xl font-semibold text-white">{item.title}</h3>
-                <p className="mt-4 text-sm leading-6 text-[var(--color-ash-gray)]">{item.body}</p>
+                <h3 className="mt-16 text-2xl font-semibold text-white">
+                  {item.title}
+                </h3>
+                <p className="mt-4 text-sm leading-6 text-[var(--color-ash-gray)]">
+                  {item.body}
+                </p>
               </article>
             ))}
           </div>
         </div>
       </section>
-
-     
 
       <LandingFooter />
     </main>

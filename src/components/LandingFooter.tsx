@@ -88,12 +88,12 @@ const LandingFooter = () => {
         <div className="relative z-30 grid min-h-[22rem] items-center gap-12 px-5 py-16 text-[#111] sm:min-h-[26rem] sm:px-8 lg:min-h-[30rem] lg:grid-cols-[1fr_1fr] lg:px-[clamp(2rem,8vw,9rem)]">
           <div className="flex items-center gap-3 text-2xl font-extrabold tracking-[-0.03em] sm:text-3xl">
             <img src="/assets/images/branding/logo.svg" alt="" className="h-9 w-9 grayscale contrast-150" aria-hidden="true" />
-            <span>NEXUS</span>
+            <span className="text-white mix-blend-difference">NEXUS</span>
           </div>
 
           <p className="max-w-[28rem] text-balance text-2xl font-semibold leading-tight text-[#eeeeea] drop-shadow-[0_1px_0_rgba(0,0,0,0.5)] lg:justify-self-end lg:text-right">
-            Refuse a messy door.
-            <span className="block">Keep every proof visible.</span>
+           Discover yourself.
+            
           </p>
         </div>
       </div>
