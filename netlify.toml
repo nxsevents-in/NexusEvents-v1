@@ -1,0 +1,55 @@
+[build]
+  publish = "dist"
+  command = "rm -rf node_modules package-lock.json && npm install && npm run build"
+
+[functions]
+  directory = "netlify/functions"
+
+# Edge Function for dynamic OG tags
+[[edge_functions]]
+  path = "/event/*"
+  function = "og-tags"
+
+# Scheduled functions for feedback reminders
+[functions."send-feedback-reminders"]
+  schedule = "0 */6 * * *"  # Run every 6 hours
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Security headers for all pages
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # Prevent XSS attacks
+    X-XSS-Protection = "1; mode=block"
+    # Prevent MIME type sniffing
+    X-Content-Type-Options = "nosniff"
+    # Prevent clickjacking
+    X-Frame-Options = "DENY"
+    # Referrer policy
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    # Content Security Policy
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https: blob: https://www.chatbase.co https://generativelanguage.googleapis.com https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https: blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com; connect-src 'self' https: http: wss: ws: https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://maps.googleapis.com https://maps.gstatic.com https://tile.googleapis.com https://*.googleapis.com https://*.google.com https://*.gstatic.com https://www.chatbase.co data: blob:; frame-src 'self' https://*.google.com https://www.chatbase.co; child-src 'self' https://*.google.com https://www.chatbase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';"
+    # Permissions Policy
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+    # Strict Transport Security (HTTPS enforcement)
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains; preload"
+
+# Force HTTPS (production only; :host not supported in redirects, so use Netlify's built-in HTTPS)
+# [[redirects]]
+#   from = "http://*"
+#   to = "https://:splat"
+#   status = 301
+#   force = true
+
+[build.environment]
+  NODE_VERSION = "20"
+  NPM_FLAGS = "--legacy-peer-deps"
+
+[dev]
+  port = 8888
+  framework = "vite"
+  command = "npm run dev" 

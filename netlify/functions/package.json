@@ -1,0 +1,11 @@
+{
+  "name": "nexus-events-functions",
+  "version": "1.0.0",
+  "description": "Netlify functions for NexusEvents",
+  "main": "index.js",
+  "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "@supabase/supabase-js": "^2.99.1",
+    "openapi-fetch": "^0.14.0"
+  }
+}
