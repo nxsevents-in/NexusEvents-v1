@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
+import { motion } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,18 +21,13 @@ import { useHaptics } from "@/hooks/useHaptics";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { useAnnouncementBar } from "@/hooks/useAnnouncementBar";
 
-const GradientSectionBackground = lazy(
-  () => import("@/components/ShaderGradientSectionBackground"),
-);
-
-const GradientSectionFallback = () => (
-  <div
-    className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-black"
-    aria-hidden="true"
-  >
-    <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_28%,rgba(255,110,20,1),transparent_46%),radial-gradient(ellipse_at_82%_18%,rgba(219,186,149,0.75),transparent_42%),radial-gradient(ellipse_at_72%_86%,rgba(208,188,225,0.7),transparent_48%)]" />
-  </div>
-);
+const authCarouselImages = [
+  "/assets/images/auth/1.jpeg",
+  "/assets/images/auth/2.jpeg",
+  "/assets/images/auth/3.jpeg",
+  "/assets/images/auth/4.jpeg",
+  "/assets/images/auth/5.jpeg",
+];
 
 const authButtonMotion =
   "transition-[border-color,background-color,color,transform,opacity] duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98]";
@@ -39,32 +35,67 @@ const authButtonMotion =
 const authLinkMotion =
   "transition-colors duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]";
 
-const BrandPanel = () => (
-  <div className="relative hidden overflow-hidden border-r border-white/10 bg-black lg:flex lg:flex-col lg:items-center lg:justify-center">
-    <Suspense fallback={<GradientSectionFallback />}>
-      <GradientSectionBackground
-        drift="left"
-        dim={0}
-        brightness={1.2}
-        saturation={1.45}
-        shaderOpacity={1}
-        vignetteStrength={0}
+const BrandPanel = () => {
+  const [current, setCurrent] = useState(0);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setCurrent((prev) => (prev + 1) % authCarouselImages.length);
+    }, 4500);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.8, ease: [0.23, 1, 0.32, 1], delay: 0.25 }}
+      className="relative hidden overflow-hidden lg:block"
+    >
+      {/* Carousel images — crossfade */}
+      {authCarouselImages.map((src, i) => (
+        <img
+          key={src}
+          src={src}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[1200ms] ease-in-out ${
+            i === current ? "opacity-100" : "opacity-0"
+          }`}
+        />
+      ))}
+
+      {/* Film grain overlay */}
+      <div className="nexus-auth-grain absolute inset-0" aria-hidden="true" />
+
+      {/* Left-edge fade — blends into the dark form panel */}
+      <div
+        className="absolute inset-y-0 left-0 z-10 w-[38%] bg-[linear-gradient(to_right,rgba(0,0,0,1)_0%,transparent_100%)]"
+        aria-hidden="true"
       />
-    </Suspense>
-    <div className="relative z-10 flex flex-col items-center gap-7 px-10 text-center">
-      <img
-        src="/assets/images/branding/logo.svg"
-        alt="Nexus Events"
-        className="h-16 w-16"
-        style={{ filter: "brightness(0)" }}
-        draggable={false}
+
+      {/* Bottom scrim for logo legibility */}
+      <div
+        className="absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.7)_0%,rgba(0,0,0,0.18)_32%,transparent_56%)]"
+        aria-hidden="true"
       />
-      <h1 className="whitespace-nowrap font-gilroy text-3xl font-extrabold leading-[1.08] text-black xl:text-4xl">
-        Discover yourself.
-      </h1>
-    </div>
-  </div>
-);
+
+      {/* Logo — bottom-right */}
+      <div className="absolute bottom-8 right-8 z-10 flex items-center gap-2.5">
+        <img
+          src="/assets/images/branding/logo.svg"
+          alt="Nexus Events"
+          className="h-8 w-8 brightness-0 invert"
+          draggable={false}
+        />
+        <span className="font-gilroy text-xl font-extrabold tracking-[-0.02em] text-white">
+          NEXUS
+        </span>
+      </div>
+    </motion.div>
+  );
+};
 
 const inputFieldClass = (hasError?: boolean) =>
   `h-11 w-full rounded-md border bg-white/[0.03] text-sm text-white placeholder:text-white/35 ${authLinkMotion} ${
@@ -674,8 +705,12 @@ const Auth = () => {
       <>
         <AnnouncementBar config={config} page="auth" />
         <div className="min-h-screen w-full bg-black lg:grid lg:grid-cols-2">
-          <BrandPanel />
-          <div className="flex min-h-screen flex-col items-center justify-center px-6 py-16">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: [0.23, 1, 0.32, 1] }}
+            className="flex min-h-screen flex-col items-center justify-center px-6 py-16"
+          >
             <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-white/[0.02] p-8 text-center">
               <Loader size="lg" className="mx-auto mb-4 text-white" />
               <h2 className="mb-2 text-lg font-semibold text-white">
@@ -685,7 +720,8 @@ const Auth = () => {
                 Please wait while we verify your email address...
               </p>
             </div>
-          </div>
+          </motion.div>
+          <BrandPanel />
         </div>
       </>
     );
@@ -697,8 +733,12 @@ const Auth = () => {
       <>
         <AnnouncementBar config={config} page="auth" />
         <div className="min-h-screen w-full bg-black lg:grid lg:grid-cols-2">
-          <BrandPanel />
-          <div className="flex min-h-screen flex-col items-center justify-center px-6 py-16">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: [0.23, 1, 0.32, 1] }}
+            className="flex min-h-screen flex-col items-center justify-center px-6 py-16"
+          >
             <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-white/[0.02] p-8 text-center">
               <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-[var(--color-alarm-red)]/30 bg-[var(--color-alarm-red)]/10">
                 <RefreshCw className="h-6 w-6 text-[var(--color-alarm-red)]" />
@@ -732,7 +772,8 @@ const Auth = () => {
                 </Button>
               </div>
             </div>
-          </div>
+          </motion.div>
+          <BrandPanel />
         </div>
       </>
     );
@@ -742,9 +783,12 @@ const Auth = () => {
     <>
       <AnnouncementBar config={config} page="auth" />
       <div className="min-h-screen w-full bg-black lg:grid lg:grid-cols-2">
-        <BrandPanel />
-
-        <div className="relative flex min-h-screen flex-col justify-center px-6 py-20 sm:px-10 lg:px-14 xl:px-20">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.23, 1, 0.32, 1] }}
+          className="relative flex min-h-screen flex-col justify-center px-6 py-20 sm:px-10 lg:px-14 xl:px-20"
+        >
           {/* Back Button - return to redirectTo (e.g. event page) when present, otherwise landing */}
           <button
             onClick={() => {
@@ -1335,7 +1379,8 @@ const Auth = () => {
               </>
             )}
           </div>
-        </div>
+        </motion.div>
+        <BrandPanel />
       </div>
     </>
   );

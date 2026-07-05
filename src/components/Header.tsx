@@ -203,6 +203,10 @@ export const Header = () => {
     }, 300);
   };
 
+  // Hide header on auth-only pages
+  const authOnlyRoutes = ["/auth", "/oauth-callback", "/reset-password"];
+  if (authOnlyRoutes.includes(location.pathname)) return null;
+
   return (
     <TooltipProvider delayDuration={300}>
       <header
