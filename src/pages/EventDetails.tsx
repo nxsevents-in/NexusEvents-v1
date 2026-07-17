@@ -99,6 +99,9 @@ import { sendMessageToAI, type Message, type EventContext } from "@/utils/aiAssi
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { TypewriterMarkdown } from "@/components/TypewriterMarkdown";
+import EventTimeline from "@/components/EventTimeline";
+import WaitlistPanel from "@/components/WaitlistPanel";
+import { promoteFromWaitlist } from "@/utils/waitlistRepository";
 import { copyToClipboard as copyAction } from '@/utils/clipboard';
 import { downloadAppleWalletPass } from '@/utils/appleWallet';
 
@@ -138,6 +141,12 @@ const EventDetails = () => {
   const [isLoadingCustomFields, setIsLoadingCustomFields] = useState(false);
   const [customFieldsSubmitted, setCustomFieldsSubmitted] = useState(false);
   const [pendingCustomFieldResponses, setPendingCustomFieldResponses] = useState<Record<string, string> | null>(null);
+
+  // Registration flow: inline progressive disclosure steps
+  type RegistrationStep = 'idle' | 'fields' | 'payment-choice' | 'payment-input' | 'verifying' | 'registered' | 'blocked';
+  const [registrationStep, setRegistrationStep] = useState<RegistrationStep>('idle');
+  const [inlineFieldResponses, setInlineFieldResponses] = useState<Record<string, string>>({});
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'upi' | 'offline'>('upi');
 
   // FOOLPROOF LAYER 1: useRef for persistence across re-renders
   const customFieldResponsesRef = useRef<Record<string, string> | null>(null);
@@ -1367,60 +1376,84 @@ const EventDetails = () => {
     const paymentMethod = (eventData.payment_method as any) || 'upi';
     const hasUpiId = Boolean(eventData.upi_id && eventData.upi_id.trim());
 
-    // Check if event has custom fields
+    if (isPaidEventNow) setIsPaidEvent(true);
+
+    if (isPaidEventNow && paymentMethod === 'upi' && !hasUpiId) {
+      toast({
+        title: "Payment Not Configured",
+        description: "This event requires payment but the host hasn't configured payment settings yet. Please contact the host.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Progressive disclosure: show custom fields step first (inline)
     if (customFields.length > 0) {
-      if (isPaidEventNow) setIsPaidEvent(true);
-
-      if (isPaidEventNow && paymentMethod === 'upi' && !hasUpiId) {
-        toast({
-          title: "Payment Not Configured",
-          description: "This event requires payment but the host hasn't configured payment settings yet. Please contact the host.",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      if (isPaidEventNow && paymentMethod === 'both' && !hasUpiId) {
-        toast({
-          title: "Payment Not Configured",
-          description: "This event requires payment but the host hasn't configured UPI payment settings yet. Only offline payment is available.",
-          variant: "destructive",
-        });
-      }
-
-      openPaymentSheet();
+      setInlineFieldResponses({});
+      setRegistrationStep('fields');
       return;
     }
 
-    // If no custom fields, check if this is a paid event
+    // Show payment choice inline (not a separate modal chain)
     if (isPaidEventNow) {
-      setIsPaidEvent(true);
-
-      if (paymentMethod === 'upi' && !hasUpiId) {
-        toast({
-          title: "Payment Not Configured",
-          description: "This event requires payment but the host hasn't configured payment settings yet. Please contact the host.",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      if (paymentMethod === 'both' && !hasUpiId) {
-        toast({
-          title: "Payment Not Configured",
-          description: "This event requires payment but the host hasn't configured UPI payment settings yet. Only offline payment is available.",
-          variant: "destructive",
-        });
-      }
-
-      openPaymentSheet();
+      setSelectedPaymentMethod(paymentMethod === 'both' ? 'upi' : paymentMethod);
+      setRegistrationStep('payment-choice');
       return;
     }
 
-
-
-    // Proceed with normal registration if no custom fields and no payment required
+    // Free event with no custom fields: register directly
     await processRSVP();
+    setRegistrationStep('registered');
+  };
+
+  const handleInlineFieldsSubmit = async () => {
+    const allFilled = customFields.every(f => !f.is_required || inlineFieldResponses[f.id]);
+    if (!allFilled) {
+      toast({ title: "Required Fields", description: "Please fill in all required fields.", variant: "destructive" });
+      return;
+    }
+    customFieldResponsesRef.current = inlineFieldResponses;
+    setPendingCustomFieldResponses(inlineFieldResponses);
+    setCustomFieldsSubmitted(true);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(inlineFieldResponses));
+
+    const isPaid = Boolean(eventData?.ticket_price && Number(eventData.ticket_price) > 0);
+    if (isPaid) {
+      setRegistrationStep('payment-choice');
+    } else {
+      await processRSVP(inlineFieldResponses);
+      setRegistrationStep('registered');
+    }
+  };
+
+  const handlePaymentMethodSelect = (method: 'upi' | 'offline') => {
+    setSelectedPaymentMethod(method);
+    if (method === 'upi') {
+      setShowUPIPaymentModal(true);
+    } else {
+      setShowOfflinePaymentModal(true);
+    }
+  };
+
+  const handlePaymentModalClose = () => {
+    setShowUPIPaymentModal(false);
+    setShowOfflinePaymentModal(false);
+    setShowPaymentChoiceModal(false);
+    if (isRSVPed) {
+      setRegistrationStep('registered');
+    } else if (paymentStatus === 'pending') {
+      setRegistrationStep('verifying');
+    } else {
+      setRegistrationStep('idle');
+    }
+  };
+
+  const handleCancelRegistration = () => {
+    setRegistrationStep('idle');
+    setInlineFieldResponses({});
+    setCustomFieldsSubmitted(false);
+    setPendingCustomFieldResponses(null);
+    customFieldResponsesRef.current = null;
   };
 
   const handleCustomFieldsSubmit = async (customFieldResponses: Record<string, string>) => {
@@ -2186,6 +2219,18 @@ const EventDetails = () => {
       // Refresh attendees list completely to ensure consistency
       await reloadAttendees(eventData.id);
 
+      // A seat just freed — promote the next waitlisted person, if any (PRD-6).
+      try {
+        const promoted = await promoteFromWaitlist(eventData.id);
+        if (promoted?.status === 'offered') {
+          await NotificationService.notifyWaitlistOffer(eventData.id, promoted.userId);
+        } else if (promoted?.status === 'promoted') {
+          await NotificationService.notifyWaitlistPromoted(eventData.id, promoted.userId);
+        }
+      } catch (promoteError) {
+        console.warn('Waitlist promotion after cancellation failed:', promoteError);
+      }
+
       toast({
         title: "Registration Cancelled",
         description: "Your registration has been cancelled.",
@@ -2354,12 +2399,12 @@ const EventDetails = () => {
               <div className="space-y-6">
                 {/* Back Navigation Skeleton */}
                 <div className="flex items-center">
-                  <Skeleton className="h-4 w-32 bg-gray-300 dark:bg-gray-600" />
+                  <Skeleton className="h-4 w-32 bg-[#292d30]" />
                 </div>
 
                 {/* Event Title Skeleton */}
                 <div className="space-y-2">
-                  <Skeleton className="h-10 w-3/4 bg-gray-300 dark:bg-gray-600" />
+                  <Skeleton className="h-10 w-3/4 bg-[#292d30]" />
                 </div>
 
                 {/* Two Column Layout Skeleton */}
@@ -2368,23 +2413,23 @@ const EventDetails = () => {
                   <div className="lg:col-span-1 space-y-6">
                     {/* Event Image Skeleton */}
                     <div className="w-full h-64 rounded-2xl overflow-hidden">
-                      <Skeleton className="w-full h-full bg-gray-300 dark:bg-gray-600" />
+                      <Skeleton className="w-full h-full bg-[#292d30]" />
                     </div>
 
                     {/* Manage Access Skeleton */}
                     <div className="space-y-2">
-                      <Skeleton className="h-4 w-48 bg-gray-300 dark:bg-gray-600" />
-                      <Skeleton className="h-9 w-24 rounded-lg bg-gray-300 dark:bg-gray-600" />
+                      <Skeleton className="h-4 w-48 bg-[#292d30]" />
+                      <Skeleton className="h-9 w-24 rounded-lg bg-[#292d30]" />
                     </div>
 
                     {/* Hosted By Skeleton */}
                     <div className="space-y-3">
-                      <Skeleton className="h-5 w-20 bg-gray-300 dark:bg-gray-600" />
+                      <Skeleton className="h-5 w-20 bg-[#292d30]" />
                       <div className="flex items-center gap-3">
-                        <Skeleton className="h-10 w-10 rounded-full bg-gray-300 dark:bg-gray-600" />
+                        <Skeleton className="h-10 w-10 rounded-full bg-[#292d30]" />
                         <div className="space-y-1">
-                          <Skeleton className="h-4 w-32 bg-gray-300 dark:bg-gray-600" />
-                          <Skeleton className="h-3 w-24 bg-gray-300 dark:bg-gray-600" />
+                          <Skeleton className="h-4 w-32 bg-[#292d30]" />
+                          <Skeleton className="h-3 w-24 bg-[#292d30]" />
                         </div>
                       </div>
                     </div>
@@ -2392,82 +2437,82 @@ const EventDetails = () => {
                     {/* Attendees Skeleton */}
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
-                        <Skeleton className="h-4 w-24 bg-gray-300 dark:bg-gray-600" />
-                        <Skeleton className="h-4 w-20 bg-gray-300 dark:bg-gray-600" />
+                        <Skeleton className="h-4 w-24 bg-[#292d30]" />
+                        <Skeleton className="h-4 w-20 bg-[#292d30]" />
                       </div>
                       <div className="flex gap-2">
                         {Array.from({ length: 10 }).map((_, i) => (
-                          <Skeleton key={i} className="h-8 w-8 rounded-full bg-gray-300 dark:bg-gray-600" />
+                          <Skeleton key={i} className="h-8 w-8 rounded-full bg-[#292d30]" />
                         ))}
                       </div>
-                      <Skeleton className="h-4 w-48 bg-gray-300 dark:bg-gray-600" />
-                      <Skeleton className="h-2 w-full rounded-full bg-gray-300 dark:bg-gray-600" />
+                      <Skeleton className="h-4 w-48 bg-[#292d30]" />
+                      <Skeleton className="h-2 w-full rounded-full bg-[#292d30]" />
                     </div>
 
                     {/* Contact Host Skeleton */}
-                    <Skeleton className="h-4 w-28 bg-gray-300 dark:bg-gray-600" />
+                    <Skeleton className="h-4 w-28 bg-[#292d30]" />
                   </div>
 
                   {/* Right Column - Event Details */}
                   <div className="lg:col-span-2 space-y-6">
                     {/* Date and Time Skeleton */}
                     <div className="flex items-start gap-4">
-                      <Skeleton className="h-16 w-16 rounded-lg flex-shrink-0 bg-gray-300 dark:bg-gray-600" />
+                      <Skeleton className="h-16 w-16 rounded-lg flex-shrink-0 bg-[#292d30]" />
                       <div className="space-y-2">
-                        <Skeleton className="h-5 w-48 bg-gray-300 dark:bg-gray-600" />
-                        <Skeleton className="h-4 w-32 bg-gray-300 dark:bg-gray-600" />
+                        <Skeleton className="h-5 w-48 bg-[#292d30]" />
+                        <Skeleton className="h-4 w-32 bg-[#292d30]" />
                       </div>
                     </div>
 
                     {/* Online Event Skeleton */}
                     <div className="flex items-center gap-2">
-                      <Skeleton className="h-4 w-4 bg-gray-300 dark:bg-gray-600" />
-                      <Skeleton className="h-4 w-24 bg-gray-300 dark:bg-gray-600" />
-                      <Skeleton className="h-4 w-32 bg-gray-300 dark:bg-gray-600" />
+                      <Skeleton className="h-4 w-4 bg-[#292d30]" />
+                      <Skeleton className="h-4 w-24 bg-[#292d30]" />
+                      <Skeleton className="h-4 w-32 bg-[#292d30]" />
                     </div>
 
                     {/* User Status Skeleton */}
                     <div className="flex items-center gap-3">
-                      <Skeleton className="h-8 w-8 rounded-full bg-gray-300 dark:bg-gray-600" />
-                      <Skeleton className="h-4 w-20 bg-gray-300 dark:bg-gray-600" />
-                      <Skeleton className="h-5 w-12 rounded-full bg-gray-300 dark:bg-gray-600" />
+                      <Skeleton className="h-8 w-8 rounded-full bg-[#292d30]" />
+                      <Skeleton className="h-4 w-20 bg-[#292d30]" />
+                      <Skeleton className="h-5 w-12 rounded-full bg-[#292d30]" />
                     </div>
 
                     {/* Action Buttons Skeleton */}
                     <div className="flex flex-wrap gap-3">
-                      <Skeleton className="h-10 w-28 rounded-lg bg-gray-300 dark:bg-gray-600" />
-                      <Skeleton className="h-10 w-36 rounded-lg bg-gray-300 dark:bg-gray-600" />
-                      <Skeleton className="h-10 w-32 rounded-lg bg-gray-300 dark:bg-gray-600" />
+                      <Skeleton className="h-10 w-28 rounded-lg bg-[#292d30]" />
+                      <Skeleton className="h-10 w-36 rounded-lg bg-[#292d30]" />
+                      <Skeleton className="h-10 w-32 rounded-lg bg-[#292d30]" />
                     </div>
 
                     {/* Cancellation Info Skeleton */}
                     <div className="space-y-2">
-                      <Skeleton className="h-4 w-full bg-gray-300 dark:bg-gray-600" />
-                      <Skeleton className="h-4 w-64 bg-gray-300 dark:bg-gray-600" />
+                      <Skeleton className="h-4 w-full bg-[#292d30]" />
+                      <Skeleton className="h-4 w-64 bg-[#292d30]" />
                     </div>
 
                     {/* About Event Skeleton */}
                     <div className="space-y-3">
-                      <Skeleton className="h-5 w-24 bg-gray-300 dark:bg-gray-600" />
-                      <Skeleton className="h-4 w-full bg-gray-300 dark:bg-gray-600" />
-                      <div className="rounded-lg p-3 border border-gray-200 dark:border-gray-700">
+                      <Skeleton className="h-5 w-24 bg-[#292d30]" />
+                      <Skeleton className="h-4 w-full bg-[#292d30]" />
+                      <div className="rounded-lg p-3 border border-[#292d30]">
                         <div className="flex items-center justify-between">
-                          <Skeleton className="h-4 w-24 bg-gray-300 dark:bg-gray-600" />
-                          <Skeleton className="h-4 w-4 bg-gray-300 dark:bg-gray-600" />
+                          <Skeleton className="h-4 w-24 bg-[#292d30]" />
+                          <Skeleton className="h-4 w-4 bg-[#292d30]" />
                         </div>
                       </div>
                     </div>
 
                     {/* Meeting Details Skeleton */}
                     <div className="space-y-3">
-                      <Skeleton className="h-5 w-32 bg-gray-300 dark:bg-gray-600" />
-                      <div className="rounded-lg p-4 border border-gray-200 dark:border-gray-700">
+                      <Skeleton className="h-5 w-32 bg-[#292d30]" />
+                      <div className="rounded-lg p-4 border border-[#292d30]">
                         <div className="flex items-center justify-between">
                           <div className="space-y-1">
-                            <Skeleton className="h-4 w-24 bg-gray-300 dark:bg-gray-600" />
-                            <Skeleton className="h-3 w-32 bg-gray-300 dark:bg-gray-600" />
+                            <Skeleton className="h-4 w-24 bg-[#292d30]" />
+                            <Skeleton className="h-3 w-32 bg-[#292d30]" />
                           </div>
-                          <Skeleton className="h-9 w-24 rounded-lg bg-gray-300 dark:bg-gray-600" />
+                          <Skeleton className="h-9 w-24 rounded-lg bg-[#292d30]" />
                         </div>
                       </div>
                     </div>
@@ -2483,11 +2528,11 @@ const EventDetails = () => {
 
   if (!eventData) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
+      <div className="min-h-screen bg-[#000000] flex items-center justify-center">
         <div className="text-center">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">Event Not Found</h2>
-          <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">This event could not be found or may have been removed.</p>
-          <Button onClick={() => { triggerHapticFeedback(); navigate("/explore"); }} className="bg-gray-600 hover:bg-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 text-white">
+          <h2 className="text-lg font-semibold text-[#ffffff] mb-2">Event Not Found</h2>
+          <p className="text-sm text-[#a1a4a5] mb-4">This event could not be found or may have been removed.</p>
+          <Button onClick={() => { triggerHapticFeedback(); navigate("/explore"); }} className="bg-[#0b0e14] hover:bg-[#292d30] text-[#f0f0f0]">
             Browse Events
           </Button>
         </div>
@@ -2613,7 +2658,7 @@ const EventDetails = () => {
   })();
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 overflow-x-hidden relative">
+    <div className="min-h-screen bg-[#000000] overflow-x-hidden relative">
       <motion.div
         animate={{
           paddingRight: isAISidebarOpen && !isMobile ? "min(500px, max(400px, 32vw))" : 0,
@@ -2631,7 +2676,7 @@ const EventDetails = () => {
               <div className="mb-4">
                 <button
                   onClick={() => { triggerHapticFeedback(); navigate("/explore"); }}
-                  className="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors"
+                  className="flex items-center gap-2 text-[#a1a4a5] hover:text-[#ffffff] transition-colors"
                 >
                   <ArrowLeft className="h-4 w-4" />
                   <span className="text-sm">Back to Explore</span>
@@ -2640,7 +2685,7 @@ const EventDetails = () => {
 
               {/* Event Title - Moved to top for prominence */}
               <div className="mb-6">
-                <h1 className="text-3xl lg:text-4xl font-bold text-gray-900 dark:text-gray-100 mb-2">{eventData.title}</h1>
+                <h1 className="text-3xl lg:text-4xl font-bold text-[#ffffff] mb-2">{eventData.title}</h1>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -2684,16 +2729,16 @@ const EventDetails = () => {
                         (eventData as any).user_id === user.id ||
                         allHosts.some((host) => host?.user_id && host.user_id === user.id))
                     ) && (
-                        <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-3 space-y-2">
+                        <div className="bg-[#000000] rounded-lg p-3 space-y-2">
                           <div className="flex items-center justify-between">
-                            <div className="text-xs text-gray-700 dark:text-gray-300">
+                            <div className="text-xs text-[#f0f0f0]">
                               <div>You have manage</div>
                               <div>access for this event.</div>
                             </div>
                             <Button
                               variant="outline"
                               size="sm"
-                              className="bg-gray-600 text-white hover:bg-gray-700 border-gray-600 rounded-full px-2 py-1 text-xs h-6"
+                              className="bg-bg-[#3b9eff] text-[#000000] hover:bg-[#3b9eff]/90 border-[#3b9eff] rounded-full px-2 py-1 text-xs h-6"
                               onClick={() => { triggerHapticFeedback(); navigate(`/event/${eventData?.slug || eventData?.id || eventId}/manage`); }}
                             >
                               Manage
@@ -2703,7 +2748,7 @@ const EventDetails = () => {
                           {/* Payment Verification Button for Paid Events */}
                           {isPaidEvent && eventData.ticket_price && Number(eventData.ticket_price) > 0 && (
                             <div className="flex items-center justify-between">
-                              <div className="text-xs text-gray-700 dark:text-gray-300">
+                              <div className="text-xs text-[#f0f0f0]">
                                 <div>Payment</div>
                                 <div>verifications</div>
                               </div>
@@ -2722,8 +2767,8 @@ const EventDetails = () => {
 
                     {/* Resources — only show if files actually exist (allows logged-out users to see the section if resources are available) */}
                     {(resourceFiles.length > 0) && !isLoadingResources && (
-                      <div className="flex items-center justify-between rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900/50 px-3 py-2">
-                        <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                      <div className="flex items-center justify-between rounded-lg border border-[#292d30] bg-white bg-[#000000] px-3 py-2">
+                        <h3 className="text-sm font-medium text-[#ffffff]">
                           Resources
                         </h3>
                         <button
@@ -2750,29 +2795,29 @@ const EventDetails = () => {
                   {/* Date and Time - Mobile only */}
                   {dateInfo && (
                     <div className="lg:hidden flex items-start gap-4">
-                      <div className="border border-gray-300 dark:border-gray-600 rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-white dark:bg-gray-800">
-                        <div className="text-sm font-semibold text-gray-600 dark:text-gray-400">{dateInfo.month}</div>
-                        <div className="text-xl font-bold text-gray-900 dark:text-gray-100">{dateInfo.day}</div>
+                      <div className="border border-[#292d30] rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-[#000000]">
+                        <div className="text-sm font-semibold text-[#a1a4a5]">{dateInfo.month}</div>
+                        <div className="text-xl font-bold text-[#ffffff]">{dateInfo.day}</div>
                       </div>
                       <div className="flex-1">
                         {areDatesDifferent() ? (
                           // Multi-day event
                           <>
-                            <div className="font-bold text-gray-900 dark:text-gray-100">
+                            <div className="font-bold text-[#ffffff]">
                               {dateInfo.fullDate} - {endDateInfo?.fullDate}
                             </div>
-                            <div className="text-gray-600 dark:text-gray-400">
+                            <div className="text-[#a1a4a5]">
                               {dateInfo.time} - {endTime || endDateInfo?.time}
                             </div>
                           </>
                         ) : (
                           // Single-day event - show end date separately
                           <>
-                            <div className="font-bold text-gray-900 dark:text-gray-100">{dateInfo.fullDate}</div>
-                            <div className="text-gray-600 dark:text-gray-400">
+                            <div className="font-bold text-[#ffffff]">{dateInfo.fullDate}</div>
+                            <div className="text-[#a1a4a5]">
                               Start: {dateInfo.time}
                             </div>
-                            <div className="text-gray-600 dark:text-gray-400">
+                            <div className="text-[#a1a4a5]">
                               End: {endTime || endDateInfo?.time || dateInfo.time}
                             </div>
                           </>
@@ -2783,45 +2828,45 @@ const EventDetails = () => {
 
                   {/* Location/Meeting Link - Mobile only */}
                   <div className="lg:hidden flex items-start gap-4">
-                    <div className="border border-gray-300 dark:border-gray-600 rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-white dark:bg-gray-800">
+                    <div className="border border-[#292d30] rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-[#000000]">
                       {eventData.is_hybrid ? (
                         <div className="flex flex-col items-center gap-1">
-                          <MapPin className="w-4 h-4 text-gray-600 dark:text-gray-400" />
-                          <Monitor className="w-4 h-4 text-gray-600 dark:text-gray-400" />
+                          <MapPin className="w-4 h-4 text-[#a1a4a5]" />
+                          <Monitor className="w-4 h-4 text-[#a1a4a5]" />
                         </div>
                       ) : (eventData as any).is_virtual ? (
-                        <Monitor className="w-6 h-6 text-gray-600 dark:text-gray-400 mx-auto" />
+                        <Monitor className="w-6 h-6 text-[#a1a4a5] mx-auto" />
                       ) : (
-                        <MapPin className="w-6 h-6 text-gray-600 dark:text-gray-400 mx-auto" />
+                        <MapPin className="w-6 h-6 text-[#a1a4a5] mx-auto" />
                       )}
                     </div>
                     <div>
                       {(eventData as any).is_hybrid ? (
                         // Hybrid Event - Show both location and meeting link
                         <>
-                          <div className="font-bold text-gray-900 dark:text-gray-100">
+                          <div className="font-bold text-[#ffffff]">
                             Hybrid Event
                           </div>
-                          <div className="text-gray-600 dark:text-gray-400">
+                          <div className="text-[#a1a4a5]">
                             In-person & online available
                           </div>
                         </>
                       ) : (eventData as any).is_virtual ? (
                         // Online Event - Show meeting link
                         <>
-                          <div className="font-bold text-gray-900 dark:text-gray-100">
+                          <div className="font-bold text-[#ffffff]">
                             Online Event
                           </div>
-                          <div className="text-gray-600 dark:text-gray-400">Join via video call</div>
+                          <div className="text-[#a1a4a5]">Join via video call</div>
                         </>
                       ) : (
                         // Offline Event - Show location and map
                         <>
-                          <div className="font-bold text-gray-900 dark:text-gray-100 flex flex-wrap items-start gap-2">
+                          <div className="font-bold text-[#ffffff] flex flex-wrap items-start gap-2">
                             <span className="break-words min-w-0 flex-1">{venueName}</span>
 
                           </div>
-                          <div className="text-gray-600 dark:text-gray-400">{cityState}</div>
+                          <div className="text-[#a1a4a5]">{cityState}</div>
                         </>
                       )}
                     </div>
@@ -2830,28 +2875,28 @@ const EventDetails = () => {
                   {/* Price - Mobile only */}
                   {eventData.ticket_price && Number(eventData.ticket_price) > 0 ? (
                     <div className="lg:hidden flex items-start gap-4">
-                      <div className="border border-gray-300 dark:border-gray-600 rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-white dark:bg-gray-800">
-                        <IndianRupee className="w-6 h-6 text-gray-600 dark:text-gray-400 mx-auto" />
+                      <div className="border border-[#292d30] rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-[#000000]">
+                        <IndianRupee className="w-6 h-6 text-[#a1a4a5] mx-auto" />
                       </div>
                       <div>
-                        <div className="font-bold text-gray-900 dark:text-gray-100">
+                        <div className="font-bold text-[#ffffff]">
                           ₹{eventData.ticket_price}
                         </div>
-                        <div className="text-gray-600 dark:text-gray-400">
+                        <div className="text-[#a1a4a5]">
                           Paid Event
                         </div>
                       </div>
                     </div>
                   ) : (
                     <div className="lg:hidden flex items-start gap-4">
-                      <div className="border border-gray-300 dark:border-gray-600 rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-white dark:bg-gray-800">
-                        <IndianRupee className="w-6 h-6 text-gray-900 dark:text-gray-100 mx-auto" />
+                      <div className="border border-[#292d30] rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-[#000000]">
+                        <IndianRupee className="w-6 h-6 text-[#ffffff] mx-auto" />
                       </div>
                       <div>
-                        <div className="font-bold text-gray-900 dark:text-gray-100">
+                        <div className="font-bold text-[#ffffff]">
                           Free
                         </div>
-                        <div className="text-gray-600 dark:text-gray-400">
+                        <div className="text-[#a1a4a5]">
                           Free Event
                         </div>
                       </div>
@@ -2860,7 +2905,7 @@ const EventDetails = () => {
 
                   {/* Hosted By */}
                   <div>
-                    <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-2">Hosted By</h3>
+                    <h3 className="text-sm font-medium text-[#a1a4a5] mb-2">Hosted By</h3>
                     {allHosts.length > 0 ? (
                       <div className="space-y-2">
                         {allHosts.map((host, index) => (
@@ -2871,7 +2916,7 @@ const EventDetails = () => {
                               email={host.profile?.email}
                               size="sm"
                             />
-                            <span className="text-gray-900 dark:text-gray-100">
+                            <span className="text-[#ffffff]">
                               {host.profile?.full_name || 'Event Host'}
                             </span>
                           </div>
@@ -2885,7 +2930,7 @@ const EventDetails = () => {
                           email={hostData?.email}
                           size="sm"
                         />
-                        <span className="font-medium text-gray-900 dark:text-gray-100">
+                        <span className="font-medium text-[#ffffff]">
                           {hostData?.full_name || 'Event Host'}
                         </span>
                       </div>
@@ -2897,10 +2942,10 @@ const EventDetails = () => {
                     className="cursor-pointer rounded-lg -mx-1 px-1 py-1 transition-colors"
                     onClick={() => { triggerHapticFeedback(); setShowAttendeesDrawer(true); }}
                   >
-                    <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                    <h3 className="text-sm font-medium text-[#a1a4a5]">
                       {attendees.length} Going
                       {capacityInfo.hasCapacity && (
-                        <span className="text-gray-400 ml-1">
+                        <span className="text-[#a1a4a5] ml-1">
                           • {capacityInfo.remainingSeats} spots left
                         </span>
                       )}
@@ -2923,14 +2968,14 @@ const EventDetails = () => {
                             </div>
                           ))}
                           {attendees.length > 5 && (
-                            <div className="relative w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 border-2 border-white flex items-center justify-center">
-                              <span className="text-[11px] font-medium text-gray-600 dark:text-gray-300">+{attendees.length - 5}</span>
+                            <div className="relative w-8 h-8 rounded-full bg-[#0b0e14] border-2 border-white flex items-center justify-center">
+                              <span className="text-[11px] font-medium text-[#a1a4a5]">+{attendees.length - 5}</span>
                             </div>
                           )}
                         </div>
 
                         {/* Names Text */}
-                        <div className="text-sm text-gray-900 dark:text-gray-100">
+                        <div className="text-sm text-[#ffffff]">
                           {attendees.length <= 3 ? (
                             attendees.map((attendee, index) => (
                               <span key={index}>
@@ -2954,7 +2999,7 @@ const EventDetails = () => {
 
                       </>
                     ) : (
-                      <p className="text-sm text-gray-500 dark:text-gray-400">No attendees yet</p>
+                      <p className="text-sm text-[#a1a4a5]">No attendees yet</p>
                     )}
                   </div>
 
@@ -2964,7 +3009,7 @@ const EventDetails = () => {
                     <div className="flex gap-3">
                       <button
                         onClick={() => { triggerHapticFeedback(); setShowContactModal(true); }}
-                        className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:border-blue-500 dark:hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer text-center whitespace-nowrap"
+                        className="flex-1 px-4 py-2 text-sm font-medium text-[#f0f0f0] border border-[#292d30] rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:border-blue-500 dark:hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer text-center whitespace-nowrap"
                       >
                         Contact the Host
                       </button>
@@ -2973,7 +3018,7 @@ const EventDetails = () => {
                       {user && eventData?.creator_id !== user.id && (
                         <button
                           onClick={() => { triggerHapticWarning(); setShowReportModal(true); }}
-                          className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 hover:border-red-500 dark:hover:border-red-400 hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer text-center whitespace-nowrap"
+                          className="flex-1 px-4 py-2 text-sm font-medium text-[#f0f0f0] border border-[#292d30] rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 hover:border-red-500 dark:hover:border-red-400 hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer text-center whitespace-nowrap"
                         >
                           Report Event
                         </button>
@@ -2982,44 +3027,12 @@ const EventDetails = () => {
 
                     {/* Ask AI Button */}
                     {user && (
-                      <div className="relative">
-                        <button
-                          onClick={() => { triggerHapticMagic(); setIsAISidebarOpen(true); }}
-                          className="group relative w-full px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-lg transition-all duration-300 hover:scale-[1.02] hover:border-transparent cursor-pointer text-center whitespace-nowrap overflow-hidden"
-                        >
-                          {/* Animated gradient border on hover */}
-                          <span
-                            className="absolute inset-0 rounded-lg p-[1.5px] opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"
-                            style={{
-                              background: "linear-gradient(90deg, #00C6FF, #00E5A0, #FFD600, #00C6FF)",
-                              backgroundSize: "300% 100%",
-                              animation: "gradient-flow 3s linear infinite",
-                              WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
-                              WebkitMaskComposite: "xor",
-                              maskComposite: "exclude",
-                            } as any}
-                          />
-
-                          {/* Glow effect on hover */}
-                          <span
-                            className="absolute inset-0 rounded-lg opacity-0 blur-md transition-opacity duration-300 group-hover:opacity-40"
-                            style={{
-                              background: "linear-gradient(90deg, #00C6FF, #00E5A0, #FFD600, #00C6FF)",
-                              backgroundSize: "300% 100%",
-                              animation: "gradient-flow 3s linear infinite",
-                            }}
-                          />
-
-                          <span className="relative z-10">Ask AI Assistant</span>
-                        </button>
-
-                        <style>{`
-                        @keyframes gradient-flow {
-                          0% { background-position: 0% 50%; }
-                          100% { background-position: 300% 50%; }
-                        }
-                      `}</style>
-                      </div>
+                      <button
+                        onClick={() => { triggerHapticMagic(); setIsAISidebarOpen(true); }}
+                        className="w-full px-4 py-2 text-sm font-medium text-[#f0f0f0] border border-[#292d30] rounded-[6px] hover:border-[#9281f7] hover:text-[#9281f7] transition-colors duration-200 cursor-pointer text-center whitespace-nowrap"
+                      >
+                        Ask AI Assistant
+                      </button>
                     )}
                   </div>
                 </div>
@@ -3029,29 +3042,29 @@ const EventDetails = () => {
                   {/* Date and Time Details - Desktop only */}
                   {dateInfo && (
                     <div className="hidden lg:flex items-start gap-4 mb-6">
-                      <div className="border border-gray-300 dark:border-gray-600 rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-white dark:bg-gray-800">
-                        <div className="text-sm font-semibold text-gray-600 dark:text-gray-400">{dateInfo.month}</div>
-                        <div className="text-xl font-bold text-gray-900 dark:text-gray-100">{dateInfo.day}</div>
+                      <div className="border border-[#292d30] rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-[#000000]">
+                        <div className="text-sm font-semibold text-[#a1a4a5]">{dateInfo.month}</div>
+                        <div className="text-xl font-bold text-[#ffffff]">{dateInfo.day}</div>
                       </div>
                       <div className="flex-1">
                         {areDatesDifferent() ? (
                           // Multi-day event
                           <>
-                            <div className="font-bold text-gray-900 dark:text-gray-100">
+                            <div className="font-bold text-[#ffffff]">
                               {dateInfo.fullDate} - {endDateInfo?.fullDate}
                             </div>
-                            <div className="text-gray-600 dark:text-gray-400">
+                            <div className="text-[#a1a4a5]">
                               {dateInfo.time} - {endTime || endDateInfo?.time}
                             </div>
                           </>
                         ) : (
                           // Single-day event - show end date separately
                           <>
-                            <div className="font-bold text-gray-900 dark:text-gray-100">{dateInfo.fullDate}</div>
-                            <div className="text-gray-600 dark:text-gray-400">
+                            <div className="font-bold text-[#ffffff]">{dateInfo.fullDate}</div>
+                            <div className="text-[#a1a4a5]">
                               Start: {dateInfo.time}
                             </div>
-                            <div className="text-gray-600 dark:text-gray-400">
+                            <div className="text-[#a1a4a5]">
                               End: {endTime || endDateInfo?.time || dateInfo.time}
                             </div>
                           </>
@@ -3062,45 +3075,45 @@ const EventDetails = () => {
 
                   {/* Location/Meeting Link - Desktop only */}
                   <div className="hidden lg:flex items-start gap-4 mb-6">
-                    <div className="border border-gray-300 dark:border-gray-600 rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-white dark:bg-gray-800">
+                    <div className="border border-[#292d30] rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-[#000000]">
                       {eventData.is_hybrid ? (
                         <div className="flex flex-col items-center gap-1">
-                          <MapPin className="w-4 h-4 text-gray-600 dark:text-gray-400" />
-                          <Monitor className="w-4 h-4 text-gray-600 dark:text-gray-400" />
+                          <MapPin className="w-4 h-4 text-[#a1a4a5]" />
+                          <Monitor className="w-4 h-4 text-[#a1a4a5]" />
                         </div>
                       ) : (eventData as any).is_virtual ? (
-                        <Monitor className="w-6 h-6 text-gray-600 dark:text-gray-400 mx-auto" />
+                        <Monitor className="w-6 h-6 text-[#a1a4a5] mx-auto" />
                       ) : (
-                        <MapPin className="w-6 h-6 text-gray-600 dark:text-gray-400 mx-auto" />
+                        <MapPin className="w-6 h-6 text-[#a1a4a5] mx-auto" />
                       )}
                     </div>
                     <div>
                       {(eventData as any).is_hybrid ? (
                         // Hybrid Event - Show both location and meeting link
                         <>
-                          <div className="font-bold text-gray-900 dark:text-gray-100">
+                          <div className="font-bold text-[#ffffff]">
                             Hybrid Event
                           </div>
-                          <div className="text-gray-600 dark:text-gray-400">
+                          <div className="text-[#a1a4a5]">
                             In-person & online available
                           </div>
                         </>
                       ) : (eventData as any).is_virtual ? (
                         // Online Event - Show meeting link
                         <>
-                          <div className="font-bold text-gray-900 dark:text-gray-100">
+                          <div className="font-bold text-[#ffffff]">
                             Online Event
                           </div>
-                          <div className="text-gray-600 dark:text-gray-400">Join via video call</div>
+                          <div className="text-[#a1a4a5]">Join via video call</div>
                         </>
                       ) : (
                         // Offline Event - Show location and map
                         <>
-                          <div className="font-bold text-gray-900 dark:text-gray-100 flex flex-wrap items-start gap-2">
+                          <div className="font-bold text-[#ffffff] flex flex-wrap items-start gap-2">
                             <span className="break-words min-w-0 flex-1">{venueName}</span>
 
                           </div>
-                          <div className="text-gray-600 dark:text-gray-400">{cityState}</div>
+                          <div className="text-[#a1a4a5]">{cityState}</div>
                         </>
                       )}
                     </div>
@@ -3109,28 +3122,28 @@ const EventDetails = () => {
                   {/* Price - Desktop only */}
                   {eventData.ticket_price && Number(eventData.ticket_price) > 0 ? (
                     <div className="hidden lg:flex items-start gap-4 mb-6">
-                      <div className="border border-gray-300 dark:border-gray-600 rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-white dark:bg-gray-800">
-                        <IndianRupee className="w-6 h-6 text-gray-600 dark:text-gray-400 mx-auto" />
+                      <div className="border border-[#292d30] rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-[#000000]">
+                        <IndianRupee className="w-6 h-6 text-[#a1a4a5] mx-auto" />
                       </div>
                       <div>
-                        <div className="font-bold text-gray-900 dark:text-gray-100">
+                        <div className="font-bold text-[#ffffff]">
                           ₹{eventData.ticket_price}
                         </div>
-                        <div className="text-gray-600 dark:text-gray-400">
+                        <div className="text-[#a1a4a5]">
                           Paid Event
                         </div>
                       </div>
                     </div>
                   ) : (
                     <div className="hidden lg:flex items-start gap-4 mb-6">
-                      <div className="border border-gray-300 dark:border-gray-600 rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-white dark:bg-gray-800">
-                        <IndianRupee className="w-6 h-6 text-gray-900 dark:text-gray-100 mx-auto" />
+                      <div className="border border-[#292d30] rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-[#000000]">
+                        <IndianRupee className="w-6 h-6 text-[#ffffff] mx-auto" />
                       </div>
                       <div>
-                        <div className="font-bold text-gray-900 dark:text-gray-100">
+                        <div className="font-bold text-[#ffffff]">
                           Free
                         </div>
-                        <div className="text-gray-600 dark:text-gray-400">
+                        <div className="text-[#a1a4a5]">
                           Free Event
                         </div>
                       </div>
@@ -3139,11 +3152,11 @@ const EventDetails = () => {
 
                   {/* Registration Section */}
                   {!isRSVPed && !isEventOver() ? (
-                    <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-sm border border-gray-200 dark:border-gray-700">
+                    <div className="bg-[#000000] rounded-lg p-6 shadow-sm border border-[#292d30]">
                       <div className="flex items-center justify-between mb-2">
-                        <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">Registration</h3>
+                        <h3 className="text-sm font-medium text-[#a1a4a5]">Registration</h3>
                         {getTimeUntilEvent() ? (
-                          <div className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-3 py-1.5 rounded-full text-xs font-medium">
+                          <div className="bg-[#0b0e14] text-[#f0f0f0] px-3 py-1.5 rounded-full text-xs font-medium">
                             Starting in {getTimeUntilEvent()}
                           </div>
                         ) : null}
@@ -3155,12 +3168,12 @@ const EventDetails = () => {
                           <div className="w-12 h-12 bg-yellow-100 dark:bg-yellow-900/20 rounded-full flex items-center justify-center mx-auto mb-3">
                             <Pause className="w-6 h-6 text-yellow-600 dark:text-yellow-400" />
                           </div>
-                          <h4 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">Registration Paused</h4>
+                          <h4 className="text-lg font-semibold text-[#ffffff] mb-2">Registration Paused</h4>
 
                           {(eventData as any).pause_reason ? (
                             // Admin paused
                             <>
-                              <p className="text-gray-600 dark:text-gray-400 mb-4">
+                              <p className="text-[#a1a4a5] mb-4">
                                 Registration for this event has been temporarily paused. Please check back later.
                               </p>
                               <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3 mb-3">
@@ -3172,7 +3185,7 @@ const EventDetails = () => {
                           ) : (
                             // Host paused
                             <>
-                              <p className="text-gray-600 dark:text-gray-400 mb-4">
+                              <p className="text-[#a1a4a5] mb-4">
                                 Registration for this event has been temporarily paused by the host. Please check back later.
                               </p>
                               <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3">
@@ -3201,7 +3214,7 @@ const EventDetails = () => {
                               </div>
 
                               <div className="mb-4">
-                                <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2 mb-2">
+                                <div className="w-full bg-[#0b0e14] rounded-full h-2 mb-2">
                                   <div
                                     className={`h-2 rounded-full transition-all duration-300 ${capacityInfo.isFull ? 'bg-red-500' :
                                       capacityInfo.isHurryUp ? 'bg-orange-500' : 'bg-green-500'
@@ -3210,33 +3223,41 @@ const EventDetails = () => {
                                   ></div>
                                 </div>
 
-                                <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                <div className="text-xs text-[#a1a4a5] mt-1">
                                   {capacityInfo.totalCapacity > 0 ? `${attendees.length} of ${capacityInfo.totalCapacity} spots filled` : 'No capacity limit'}
                                 </div>
                               </div>
                             </>
                           )}
 
-                          {/* Event Full Message */}
+                          {/* Event Full → waitlist (PRD-6); falls back to the
+                              original full-event message when no waitlist. */}
                           {capacityInfo.isFull ? (
-                            <div className="text-center py-4">
-                              <div className="w-12 h-12 bg-red-100 dark:bg-red-900/20 rounded-full flex items-center justify-center mx-auto mb-3">
-                                <X className="w-6 h-6 text-red-600 dark:text-red-400" />
-                              </div>
-                              <h4 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">Event Full</h4>
-                              <p className="text-gray-600 dark:text-gray-400 mb-4">
-                                This event has reached its maximum capacity. No more registrations are being accepted.
-                              </p>
-                              <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3">
-                                <p className="text-sm text-red-800 dark:text-red-200">
-                                  <strong>Note:</strong> You can still contact the host to inquire about waitlist options.
-                                </p>
-                              </div>
-                            </div>
+                            <WaitlistPanel
+                              eventId={eventData.id}
+                              userId={user?.id ?? null}
+                              waitlistEnabled={!!(eventData as any).waitlist_enabled}
+                              waitlistMode={((eventData as any).waitlist_mode as 'auto' | 'claim') ?? 'auto'}
+                              onPromoted={async () => {
+                                await reloadAttendees(eventData.id);
+                                if (user) {
+                                  const { data } = await supabase
+                                    .from('event_attendees')
+                                    .select('*')
+                                    .eq('event_id', eventData.id)
+                                    .eq('user_id', user.id)
+                                    .maybeSingle();
+                                  if (data) {
+                                    setIsRSVPed(true);
+                                    setRegistration(data);
+                                  }
+                                }
+                              }}
+                            />
                           ) : !user ? (
                             // Unauthenticated user
                             <>
-                              <p className="text-gray-900 dark:text-gray-100 mb-4">
+                              <p className="text-[#ffffff] mb-4">
                                 {!eventData.is_public
                                   ? "This is a private event. To join, please sign in or create an account."
                                   : "Welcome! To join this event, please sign in or create an account."
@@ -3258,11 +3279,11 @@ const EventDetails = () => {
                               <div className="space-y-3">
                                 <Button
                                   onClick={() => { triggerHapticFeedback(); navigate(`/auth?redirectTo=${encodeURIComponent(window.location.pathname)}`); }}
-                                  className="w-full bg-gray-600 hover:bg-gray-700 text-white"
+                                  className="w-full bg-[#3b9eff] hover:bg-[#3b9eff]/90 text-[#000000]"
                                 >
                                   Sign In to Register
                                 </Button>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
+                                <p className="text-xs text-[#a1a4a5] text-center">
                                   Don't have an account? <button
                                     onClick={() => { triggerHapticFeedback(); navigate(`/auth?redirectTo=${encodeURIComponent(window.location.pathname)}`); }}
                                     className="text-blue-600 dark:text-blue-400 hover:underline"
@@ -3275,7 +3296,7 @@ const EventDetails = () => {
                           ) : (
                             // Authenticated user
                             <>
-                              <p className="text-gray-900 dark:text-gray-100 mb-4">
+                              <p className="text-[#ffffff] mb-4">
                                 {eventData.is_public ? "Welcome! To join the event, please register below." : ""}
                               </p>
                               <div className="flex items-center gap-3 mb-4">
@@ -3286,10 +3307,10 @@ const EventDetails = () => {
                                   size="sm"
                                 />
                                 <div className="flex flex-col min-w-0">
-                                  <span className="text-gray-900 dark:text-gray-100 truncate">
+                                  <span className="text-[#ffffff] truncate">
                                     {profileData?.full_name || 'User'}
                                   </span>
-                                  <span className="text-sm text-gray-600 dark:text-gray-400 break-all">
+                                  <span className="text-sm text-[#a1a4a5] break-all">
                                     {user?.email}
                                   </span>
                                 </div>
@@ -3307,12 +3328,12 @@ const EventDetails = () => {
 
                                 if (isRestrictedMismatch) {
                                   return (
-                                    <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-sm border border-gray-200 dark:border-gray-700 text-center">
+                                    <div className="bg-[#000000] rounded-lg p-6 shadow-sm border border-[#292d30] text-center">
                                       <div className="flex flex-col items-center justify-center gap-2">
-                                        <div className="flex items-center gap-1.5 bg-gray-500 text-white px-3 py-1.5 rounded-full text-xs font-semibold shadow-sm">
+                                        <div className="flex items-center gap-1.5 bg-[#464a4d] text-[#f0f0f0] px-3 py-1.5 rounded-full text-xs font-semibold">
                                           <span>Restricted</span>
                                         </div>
-                                        <div className="text-gray-600 dark:text-gray-300 mt-2">
+                                        <div className="text-[#a1a4a5] mt-2">
                                           Registration is only available for {normalized} emails.
                                         </div>
                                       </div>
@@ -3321,34 +3342,123 @@ const EventDetails = () => {
                                 }
 
                                 return (
-                                  <div className="flex flex-col sm:flex-row gap-2">
-                                    <button
-                                      onClick={handleRSVP}
-                                      className="w-full bg-gray-600 hover:bg-gray-700 text-white py-2 px-4 rounded-md font-medium transition-colors duration-200 focus:outline-none focus:ring-0 focus:ring-offset-0 shadow-none ring-0 outline-none"
-                                      style={{
-                                        boxShadow: 'none',
-                                        outline: 'none',
-                                        border: 'none',
-                                        filter: 'none',
-                                        textShadow: 'none'
-                                      }}
-                                      disabled={!eventData}
-                                    >
-                                      One-Click Register
-                                    </button>
-                                    <button
-                                      onClick={() => { triggerHapticFeedback(); handleShareEvent(); }}
-                                      className="w-full sm:w-auto bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 py-2 px-4 rounded-md font-medium transition-colors duration-200 whitespace-nowrap"
-                                    >
-                                      Share Event
-                                    </button>
-                                  </div>
+                                  <>
+                                    <div className="flex flex-col sm:flex-row gap-2">
+                                      <button
+                                        onClick={handleRSVP}
+                                        className="flex-1 bg-[#3b9eff] hover:bg-[#3b9eff]/90 text-[#000000] py-2.5 px-4 rounded-[6px] font-semibold transition-colors duration-200 disabled:opacity-50"
+                                        disabled={!eventData}
+                                      >
+                                        {isPaidEvent && eventData.ticket_price
+                                          ? `Register — ₹${eventData.ticket_price}`
+                                          : 'Join Free'}
+                                      </button>
+                                      <button
+                                        onClick={() => { triggerHapticFeedback(); handleShareEvent(); }}
+                                        className="sm:w-auto bg-[#000000] hover:bg-[#0b0e14] text-[#f0f0f0] border border-[#292d30] py-2.5 px-4 rounded-[6px] font-medium transition-colors duration-200 whitespace-nowrap"
+                                      >
+                                        Share Event
+                                      </button>
+                                    </div>
+
+                                    {/* Inline registration steps */}
+                                    {registrationStep === 'fields' && (
+                                      <div className="mt-4 space-y-3 border-t border-[#292d30] pt-4">
+                                        <p className="text-sm font-medium text-[#ffffff]">Additional Information</p>
+                                        {customFields.map(f => (
+                                          <div key={f.id}>
+                                            <label className="block text-xs text-[#a1a4a5] mb-1">
+                                              {f.field_title}{f.is_required ? ' *' : ''}
+                                            </label>
+                                            {f.field_type === 'select' ? (
+                                              <select
+                                                value={inlineFieldResponses[f.id] || ''}
+                                                onChange={e => setInlineFieldResponses(p => ({ ...p, [f.id]: e.target.value }))}
+                                                className="w-full bg-[#000000] border border-[#292d30] rounded-[6px] px-3 py-2 text-sm text-[#f0f0f0] focus:border-[#9281f7] outline-none"
+                                              >
+                                                <option value="">Select...</option>
+                                                {(f.field_options || []).map(o => (
+                                                  <option key={o} value={o}>{o}</option>
+                                                ))}
+                                              </select>
+                                            ) : (
+                                              <input
+                                                type={f.field_type === 'email' ? 'email' : f.field_type === 'phone' ? 'tel' : 'text'}
+                                                value={inlineFieldResponses[f.id] || ''}
+                                                onChange={e => setInlineFieldResponses(p => ({ ...p, [f.id]: e.target.value }))}
+                                                placeholder={`Enter ${f.field_title.toLowerCase()}`}
+                                                className="w-full bg-[#000000] border border-[#292d30] rounded-[6px] px-3 py-2 text-sm text-[#f0f0f0] placeholder:text-[#a1a4a5] focus:border-[#9281f7] outline-none"
+                                              />
+                                            )}
+                                          </div>
+                                        ))}
+                                        <div className="flex gap-2 pt-1">
+                                          <button onClick={handleCancelRegistration} className="px-3 py-2 text-xs text-[#a1a4a5] hover:text-[#f0f0f0]">Cancel</button>
+                                          <button onClick={handleInlineFieldsSubmit} className="ml-auto bg-[#3b9eff] hover:bg-[#3b9eff]/90 text-[#000000] px-4 py-2 rounded-[6px] text-sm font-semibold">Continue</button>
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {registrationStep === 'payment-choice' && (
+                                      <div className="mt-4 space-y-3 border-t border-[#292d30] pt-4">
+                                        <p className="text-sm font-medium text-[#ffffff]">Payment Method</p>
+                                        <p className="text-xs text-[#a1a4a5]">Select how you'd like to pay ₹{eventData?.ticket_price}</p>
+                                        <div className="flex gap-2">
+                                          {(eventData?.payment_method === 'upi' || eventData?.payment_method === 'both') && (
+                                            <button
+                                              onClick={() => handlePaymentMethodSelect('upi')}
+                                              className="flex-1 bg-[#000000] border border-[#292d30] hover:border-[#9281f7] rounded-[6px] p-3 text-center transition-colors"
+                                            >
+                                              <span className="text-sm font-medium text-[#f0f0f0]">UPI</span>
+                                              <span className="block text-xs text-[#a1a4a5] mt-0.5">Pay via UPI app</span>
+                                            </button>
+                                          )}
+                                          {(eventData?.payment_method === 'offline' || eventData?.payment_method === 'both') && (
+                                            <button
+                                              onClick={() => handlePaymentMethodSelect('offline')}
+                                              className="flex-1 bg-[#000000] border border-[#292d30] hover:border-[#9281f7] rounded-[6px] p-3 text-center transition-colors"
+                                            >
+                                              <span className="text-sm font-medium text-[#f0f0f0]">Offline</span>
+                                              <span className="block text-xs text-[#a1a4a5] mt-0.5">Pay at venue</span>
+                                            </button>
+                                          )}
+                                        </div>
+                                        <button onClick={handleCancelRegistration} className="text-xs text-[#a1a4a5] hover:text-[#f0f0f0]">Cancel</button>
+                                      </div>
+                                    )}
+
+                                    {registrationStep === 'verifying' && (
+                                      <div className="mt-4 border-t border-[#292d30] pt-4">
+                                        <div className="bg-[#0b0e14] border border-[#292d30] rounded-[6px] p-3">
+                                          <div className="flex items-center gap-2">
+                                            <div className="w-2 h-2 bg-[#ffca16] rounded-full animate-pulse" />
+                                            <span className="text-sm font-medium text-[#f0f0f0]">Payment Verification Pending</span>
+                                          </div>
+                                          <p className="text-xs text-[#a1a4a5] mt-1">
+                                            Your payment has been submitted. The host will verify and confirm your registration.
+                                          </p>
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {registrationStep === 'registered' && (
+                                      <div className="mt-4 border-t border-[#292d30] pt-4">
+                                        <div className="bg-[#0b0e14] border border-[#292d30] rounded-[6px] p-3 text-center">
+                                          <div className="w-10 h-10 rounded-full bg-[#3ad389]/10 flex items-center justify-center mx-auto mb-2">
+                                            <svg className="w-5 h-5 text-[#3ad389]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                                          </div>
+                                          <p className="text-sm font-semibold text-[#ffffff]">You're Registered!</p>
+                                          <p className="text-xs text-[#a1a4a5] mt-1">Check your email for the ticket.</p>
+                                        </div>
+                                      </div>
+                                    )}
+                                  </>
                                 );
                               })()}
 
                               {/* Private Event Note */}
                               {!eventData.is_public && (
-                                <p className="text-xs text-gray-500 dark:text-gray-400 text-center mt-2">
+                                <p className="text-xs text-[#a1a4a5] text-center mt-2">
                                   Even though this is a private event, you can still register to join
                                 </p>
                               )}
@@ -3360,23 +3470,23 @@ const EventDetails = () => {
                       {/* Debug info removed */}
                     </div>
                   ) : isEventOver() ? (
-                    <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-sm border border-gray-200 dark:border-gray-700 text-center">
+                    <div className="bg-[#000000] rounded-lg p-6 shadow-sm border border-[#292d30] text-center">
                       <div className="flex flex-col items-center justify-center gap-2">
-                        <div className="flex items-center gap-1.5 bg-gray-500 text-white px-3 py-1.5 rounded-full text-xs font-semibold shadow-sm">
+                        <div className="flex items-center gap-1.5 bg-[#464a4d] text-[#f0f0f0] px-3 py-1.5 rounded-full text-xs font-semibold">
                           <span>Event Ended</span>
                         </div>
-                        <div className="text-gray-600 dark:text-gray-300 mt-2">
+                        <div className="text-[#a1a4a5] mt-2">
                           {isRSVPed ? 'Thank you for attending.' : 'Event Concluded.'}
                         </div>
                         {eventData?.feedback_enabled && !hasSubmittedFeedback && (
                           <>
                             <button
                               onClick={() => { triggerHapticFeedback(); setShowFeedback(true); }}
-                              className="mt-3 px-3 py-1.5 rounded-md bg-gray-900 text-white dark:bg-gray-700"
+                              className="mt-3 px-3 py-1.5 rounded-md bg-[#3b9eff] text-[#000000]"
                             >
                               Share Feedback
                             </button>
-                            <div className="text-xs text-gray-500 mt-2">Your feedback helps us improve event quality.</div>
+                            <div className="text-xs text-[#a1a4a5] mt-2">Your feedback helps us improve event quality.</div>
                           </>
                         )}
                         {eventData?.feedback_enabled && hasSubmittedFeedback && (
@@ -3393,7 +3503,7 @@ const EventDetails = () => {
                               triggerHapticFeedback();
                               navigate(`/event/${eventData?.id}/certificate`);
                             }}
-                            className="mt-4 flex items-center gap-2 w-full justify-center bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 border border-gray-300 dark:border-gray-600 hover:bg-indigo-600 hover:text-white dark:hover:text-white hover:border-indigo-600 transition-all duration-300 active:scale-[0.98]"
+                            className="mt-4 flex items-center gap-2 w-full justify-center bg-[#000000] text-indigo-600 dark:text-indigo-400 border border-[#292d30] hover:bg-indigo-600 hover:text-white dark:hover:text-white hover:border-indigo-600 transition-all duration-300 active:scale-[0.98]"
                           >
                             <Trophy className="w-4 h-4" />
                             View Certificate
@@ -3402,7 +3512,7 @@ const EventDetails = () => {
                       </div>
                     </div>
                   ) : (
-                    <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-sm border border-gray-200 dark:border-gray-700">
+                    <div className="bg-[#000000] rounded-lg p-6 shadow-sm border border-[#292d30]">
                       {/* Top Section - Confirmation */}
                       <div className="flex items-center gap-2 mb-4">
                         <ProfileImage
@@ -3411,9 +3521,9 @@ const EventDetails = () => {
                           email={user?.email}
                           size="lg"
                         />
-                        <span className="font-bold text-gray-900 dark:text-gray-100">You're In</span>
+                        <span className="font-bold text-[#ffffff]">You're In</span>
                         {getTimeUntilEvent() ? (
-                          <div className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-2 py-0.5 rounded-full text-xs font-medium">
+                          <div className="bg-[#0b0e14] text-[#f0f0f0] px-2 py-0.5 rounded-full text-xs font-medium">
                             Starting in {getTimeUntilEvent()}
                           </div>
                         ) : null}
@@ -3423,10 +3533,10 @@ const EventDetails = () => {
                       {isPaidEvent && (
                         <div className="mb-4">
                           {!paymentStatus && (
-                            <div className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-3">
+                            <div className="bg-[#0b0e14] border border-[#292d30] rounded-lg p-3">
                               <div className="flex items-center gap-2">
-                                <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></div>
-                                <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                                <div className="w-2 h-2 bg-[#6e727a] rounded-full animate-pulse"></div>
+                                <span className="text-sm font-medium text-[#a1a4a5]">
                                   Loading payment status...
                                 </span>
                               </div>
@@ -3477,9 +3587,9 @@ const EventDetails = () => {
                                             "{registration.ai_validation_reason.split(' | Host Notes: ')[1]}"
                                           </p>
                                         </div>
-                                        <div className="p-2 bg-gray-100/50 dark:bg-gray-800/30 rounded border border-gray-200/50 dark:border-gray-700/50">
-                                          <p className="text-[10px] uppercase font-bold text-gray-600 dark:text-gray-400 mb-1">AI Analysis</p>
-                                          <p className="text-[11px] text-gray-700 dark:text-gray-400">
+                                        <div className="p-2 bg-[#0b0e14] rounded border border-[#292d30]">
+                                          <p className="text-[10px] uppercase font-bold text-[#a1a4a5] mb-1">AI Analysis</p>
+                                          <p className="text-[11px] text-[#a1a4a5]">
                                             {registration.ai_validation_reason.split(' | Host Notes: ')[0]}
                                           </p>
                                         </div>
@@ -3517,8 +3627,8 @@ const EventDetails = () => {
                             }}
                             disabled={isPaidEvent && (paymentStatus === 'pending' || paymentStatus === 'rejected' || !paymentStatus)}
                             className={`flex items-center gap-2 flex-1 sm:flex-none justify-center ${isPaidEvent && (paymentStatus === 'pending' || paymentStatus === 'rejected' || !paymentStatus)
-                              ? 'bg-gray-400 text-gray-600 cursor-not-allowed'
-                              : 'bg-gray-600 text-white hover:bg-gray-700 border-gray-600'
+                              ? 'bg-[#464a4d] text-[#a1a4a5] cursor-not-allowed'
+                              : 'bg-[#3b9eff] text-[#000000] hover:bg-[#3b9eff]/90 border-[#3b9eff]'
                               }`}
                           >
                             <Ticket className="w-4 h-4" />
@@ -3541,7 +3651,7 @@ const EventDetails = () => {
                                 triggerHapticFeedback();
                                 navigate(`/event/${eventData?.id}/certificate`);
                               }}
-                              className="flex items-center gap-2 w-full sm:w-auto justify-center bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 border border-gray-300 dark:border-gray-600 hover:bg-indigo-600 hover:text-white dark:hover:text-white hover:border-indigo-600 transition-all duration-300 active:scale-[0.98]"
+                              className="flex items-center gap-2 w-full sm:w-auto justify-center bg-[#000000] text-indigo-600 dark:text-indigo-400 border border-[#292d30] hover:bg-indigo-600 hover:text-white dark:hover:text-white hover:border-indigo-600 transition-all duration-300 active:scale-[0.98]"
                             >
                               <Trophy className="w-4 h-4" />
                               View Certificate
@@ -3556,14 +3666,14 @@ const EventDetails = () => {
                                   variant="outline"
                                   size="sm"
                                   onClick={() => { triggerHapticToggle(); setShowCalendarDropdown(!showCalendarDropdown); }}
-                                  className="flex items-center gap-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600 w-full justify-center"
+                                  className="flex items-center gap-2 bg-[#0b0e14] text-[#f0f0f0] border-[#292d30] w-full justify-center"
                                 >
                                   <CalendarDays className="w-4 h-4" />
                                   Add to Calendar
                                 </Button>
 
                                 {showCalendarDropdown && (
-                                  <div className="absolute top-full left-0 right-0 sm:right-auto sm:w-48 mt-1 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10">
+                                  <div className="absolute top-full left-0 right-0 sm:right-auto sm:w-48 mt-1 bg-[#000000] rounded-lg shadow-lg border border-[#292d30] z-10">
                                     <div className="py-1">
                                       <button
                                         onClick={() => {
@@ -3571,7 +3681,7 @@ const EventDetails = () => {
                                           handleAddToCalendar('google');
                                           setShowCalendarDropdown(false);
                                         }}
-                                        className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-3"
+                                        className="w-full px-4 py-2 text-left text-sm text-[#f0f0f0] hover:bg-[#0b0e14] flex items-center gap-3"
                                       >
                                         <div className="w-5 h-5 flex items-center justify-center">
                                           <svg viewBox="0 0 24 24" className="w-5 h-5">
@@ -3589,7 +3699,7 @@ const EventDetails = () => {
                                           handleAddToCalendar('apple');
                                           setShowCalendarDropdown(false);
                                         }}
-                                        className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-3"
+                                        className="w-full px-4 py-2 text-left text-sm text-[#f0f0f0] hover:bg-[#0b0e14] flex items-center gap-3"
                                       >
                                         <div className="w-5 h-5 flex items-center justify-center">
                                           <svg viewBox="0 0 24 24" className="w-5 h-5">
@@ -3604,7 +3714,7 @@ const EventDetails = () => {
                                           handleAddToCalendar('outlook');
                                           setShowCalendarDropdown(false);
                                         }}
-                                        className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-3"
+                                        className="w-full px-4 py-2 text-left text-sm text-[#f0f0f0] hover:bg-[#0b0e14] flex items-center gap-3"
                                       >
                                         <div className="w-5 h-5 flex items-center justify-center">
                                           <svg viewBox="0 0 512 512" className="w-5 h-5">
@@ -3631,7 +3741,7 @@ const EventDetails = () => {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="flex items-center gap-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600 w-full sm:w-auto justify-center"
+                                className="flex items-center gap-2 bg-[#0b0e14] text-[#f0f0f0] border-[#292d30] w-full sm:w-auto justify-center"
                                 onClick={() => { triggerHapticFeedback(); handleShareEvent(); }}
                               >
                                 <Send className="w-4 h-4" />
@@ -3644,28 +3754,28 @@ const EventDetails = () => {
 
                       {/* Cancellation Link */}
                       <div className="mt-4">
-                        <div className="text-sm text-gray-500 dark:text-gray-400">
+                        <div className="text-sm text-[#a1a4a5]">
                           No longer able to attend?{' '}
                           {eventData?.is_cancellable !== false ? (
                             <>
                               Notify the host by{' '}
                               <AlertDialog>
                                 <AlertDialogTrigger asChild>
-                                  <button className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 underline font-medium">
+                                  <button className="text-[#a1a4a5] hover:text-[#f0f0f0] underline font-medium">
                                     canceling your registration.
                                   </button>
                                 </AlertDialogTrigger>
-                                <AlertDialogContent className="fixed left-[50%] top-[50%] z-50 grid w-[95vw] max-w-sm translate-x-[-50%] translate-y-[-50%] gap-0 border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 p-0 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 rounded-xl overflow-hidden">
-                                  <AlertDialogHeader className="pt-6 pb-3 border-b border-gray-100 dark:border-gray-700/50 text-left">
-                                    <AlertDialogTitle className="px-6 text-xl font-bold tracking-tight text-gray-900 dark:text-white">
+                                <AlertDialogContent className="fixed left-[50%] top-[50%] z-50 grid w-[95vw] max-w-sm translate-x-[-50%] translate-y-[-50%] gap-0 border bg-[#000000] border-[#292d30] p-0 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 rounded-xl overflow-hidden">
+                                  <AlertDialogHeader className="pt-6 pb-3 border-b border-[#292d30] text-left">
+                                    <AlertDialogTitle className="px-6 text-xl font-bold tracking-tight text-[#ffffff]">
                                       Cancel Registration
                                     </AlertDialogTitle>
                                   </AlertDialogHeader>
                                   <div className="px-6 py-4">
                                     <AlertDialogDescription asChild>
-                                      <div className="text-gray-500 dark:text-gray-400 text-sm leading-relaxed">
-                                        Are you sure you want to cancel your registration for <span className="font-semibold text-gray-900 dark:text-gray-100">"{eventData?.title}"</span>?
-                                        <div className="mt-1.5 font-medium text-gray-400 dark:text-gray-500">
+                                      <div className="text-[#a1a4a5] text-sm leading-relaxed">
+                                        Are you sure you want to cancel your registration for <span className="font-semibold text-[#ffffff]">"{eventData?.title}"</span>?
+                                        <div className="mt-1.5 font-medium text-[#a1a4a5]">
                                           This action cannot be undone and you will lose your spot at this event.
                                         </div>
                                         {Boolean(eventData?.ticket_price && Number(eventData.ticket_price) > 0) && (
@@ -3695,7 +3805,7 @@ const EventDetails = () => {
                                     >
                                       Cancel Registration
                                     </AlertDialogAction>
-                                    <AlertDialogCancel className="w-full h-10 rounded-xl bg-gray-200 dark:bg-gray-900 text-gray-900 dark:text-gray-100 hover:bg-gray-300 dark:hover:bg-gray-800 border border-gray-300 dark:border-gray-700 font-semibold transition-all duration-200">
+                                    <AlertDialogCancel className="w-full h-10 rounded-xl bg-[#0b0e14] text-[#ffffff] hover:bg-[#292d30] border border-[#292d30] font-semibold transition-all duration-200">
                                       Keep Registration
                                     </AlertDialogCancel>
                                   </AlertDialogFooter>
@@ -3705,28 +3815,28 @@ const EventDetails = () => {
                           ) : (
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
-                                <button className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 underline font-medium">
+                                <button className="text-[#a1a4a5] hover:text-[#f0f0f0] underline font-medium">
                                   cancel your registration?
                                 </button>
                               </AlertDialogTrigger>
-                              <AlertDialogContent className="fixed left-[50%] top-[50%] z-50 grid w-[95vw] max-w-sm translate-x-[-50%] translate-y-[-50%] gap-0 border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 p-0 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 rounded-xl overflow-hidden">
-                                <AlertDialogHeader className="pt-6 pb-3 border-b border-gray-100 dark:border-gray-700/50 text-left">
-                                  <AlertDialogTitle className="px-6 text-xl font-bold tracking-tight text-gray-900 dark:text-white">
+                              <AlertDialogContent className="fixed left-[50%] top-[50%] z-50 grid w-[95vw] max-w-sm translate-x-[-50%] translate-y-[-50%] gap-0 border bg-[#000000] border-[#292d30] p-0 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 rounded-xl overflow-hidden">
+                                <AlertDialogHeader className="pt-6 pb-3 border-b border-[#292d30] text-left">
+                                  <AlertDialogTitle className="px-6 text-xl font-bold tracking-tight text-[#ffffff]">
                                     Registration cannot be cancelled
                                   </AlertDialogTitle>
                                 </AlertDialogHeader>
                                 <div className="px-6 py-4">
                                   <AlertDialogDescription asChild>
-                                    <div className="text-gray-500 dark:text-gray-400 text-sm leading-relaxed">
+                                    <div className="text-[#a1a4a5] text-sm leading-relaxed">
                                       This event does not allow cancellation of registration.
-                                      <div className="mt-1.5 font-medium text-gray-400 dark:text-gray-500">
+                                      <div className="mt-1.5 font-medium text-[#a1a4a5]">
                                         If you can&apos;t attend, you may simply not show up—your registration will remain and no action is needed.
                                       </div>
                                     </div>
                                   </AlertDialogDescription>
                                 </div>
                                 <AlertDialogFooter className="flex flex-col sm:flex-col gap-2 px-6 pb-6 mt-1 sm:space-x-0">
-                                  <AlertDialogCancel className="w-full h-10 rounded-xl bg-gray-200 dark:bg-gray-900 text-gray-900 dark:text-gray-100 hover:bg-gray-300 dark:hover:bg-gray-800 border border-gray-300 dark:border-gray-700 font-semibold transition-all duration-200">
+                                  <AlertDialogCancel className="w-full h-10 rounded-xl bg-[#0b0e14] text-[#ffffff] hover:bg-[#292d30] border border-[#292d30] font-semibold transition-all duration-200">
                                     Okay, understood
                                   </AlertDialogCancel>
                                 </AlertDialogFooter>
@@ -3740,32 +3850,35 @@ const EventDetails = () => {
 
                   {/* About Event */}
                   <div className="mt-6">
-                    <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-2">About Event</h3>
+                    <h3 className="font-semibold text-[#ffffff] mb-2">About Event</h3>
                     <ReadMore
                       text={eventData.description || 'No description available.'}
                       maxLength={300}
                     />
                   </div>
 
+                  {/* Run-of-show timeline (renders nothing when the event has none) */}
+                  <EventTimeline eventId={eventData.id} isLive={isEventLive()} />
+
                   {/* Event Category */}
                   {(eventData as any).category && (
                     <button
                       onClick={() => { triggerHapticFeedback(); navigate(`/category/${encodeURIComponent((eventData as any).category)}`); }}
-                      className="w-full bg-gray-50 dark:bg-gray-800/50 rounded-lg p-3 border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                      className="w-full bg-[#0b0e14] rounded-lg p-3 border border-[#292d30] hover:bg-[#0b0e14] transition-colors cursor-pointer"
                     >
                       <div className="flex items-center gap-2">
                         {(() => {
                           const IconComponent = getCategoryIcon((eventData as any).category);
                           return (
-                            <div className="w-6 h-6 bg-white dark:bg-gray-700 rounded-md border border-gray-200 dark:border-gray-600 flex items-center justify-center">
-                              <IconComponent className="w-3 h-3 text-gray-600 dark:text-gray-400" />
+                            <div className="w-6 h-6 bg-[#0b0e14] rounded-md border border-[#292d30] flex items-center justify-center">
+                              <IconComponent className="w-3 h-3 text-[#a1a4a5]" />
                             </div>
                           );
                         })()}
-                        <span className="text-sm text-gray-700 dark:text-gray-300 font-medium">
+                        <span className="text-sm text-[#f0f0f0] font-medium">
                           {(eventData as any).category}
                         </span>
-                        <ArrowRight className="w-3 h-3 text-gray-400 ml-auto" />
+                        <ArrowRight className="w-3 h-3 text-[#a1a4a5] ml-auto" />
                       </div>
                     </button>
                   )}
@@ -3773,18 +3886,18 @@ const EventDetails = () => {
                   {/* Location Details - For offline and hybrid events */}
                   {(!(eventData as any).is_virtual || (eventData as any).is_hybrid) && (
                     <div>
-                      <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-2">Location</h3>
+                      <h3 className="font-semibold text-[#ffffff] mb-2">Location</h3>
                       <div className="space-y-0.5">
-                        <p className="font-medium text-gray-900 dark:text-gray-100">{venueName}</p>
+                        <p className="font-medium text-[#ffffff]">{venueName}</p>
                         {addressRest && (
-                          <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">{addressRest}</p>
+                          <p className="text-sm text-[#a1a4a5] leading-relaxed">{addressRest}</p>
                         )}
                       </div>
 
                       {/* Google Maps */}
-                      <div className="mt-4 bg-white dark:bg-gray-800 rounded-lg overflow-hidden shadow-sm border border-gray-200 dark:border-gray-700">
+                      <div className="mt-4 bg-[#000000] rounded-lg overflow-hidden shadow-sm border border-[#292d30]">
                         <div className="p-4">
-                          <div className="w-full h-48 bg-gray-200 dark:bg-gray-700 rounded-lg overflow-hidden">
+                          <div className="w-full h-48 bg-[#0b0e14] rounded-lg overflow-hidden">
                             <iframe
                               src={`https://www.google.com/maps/embed/v1/place?key=${import.meta.env.VITE_GOOGLE_MAPS_API_KEY || 'AIzaSyBFw0Qbyq9zTFTd-tUY6dZWTgaQzuU17R8'}&q=${encodeURIComponent(eventData.location || '')}`}
                               width="100%"
@@ -3803,17 +3916,17 @@ const EventDetails = () => {
                   {/* Meeting Details - For online and hybrid events */}
                   {((eventData as any).is_virtual || (eventData as any).is_hybrid) && (
                     <div>
-                      <h3 className="font-medium text-gray-900 dark:text-gray-100 mb-2">
+                      <h3 className="font-medium text-[#ffffff] mb-2">
                         {(eventData as any).is_hybrid ? "Online Meeting" : "Meeting Details"}
                       </h3>
 
                       {canSeeMeetingDetails() ? (
                         // Show meeting details to registered users within 1 hour of event
-                        <div className="mt-4 bg-white dark:bg-gray-800 rounded-lg overflow-hidden shadow-sm border border-gray-200 dark:border-gray-700">
+                        <div className="mt-4 bg-[#000000] rounded-lg overflow-hidden shadow-sm border border-[#292d30]">
                           <div className="p-4">
                             <div className="flex items-center justify-between">
                               <div>
-                                <h4 className="font-medium text-gray-900 dark:text-gray-100">Join Meeting</h4>
+                                <h4 className="font-medium text-[#ffffff]">Join Meeting</h4>
                                 <p className="text-sm text-blue-600 dark:text-blue-400 mt-1">
                                   {(eventData as any).is_hybrid ? (eventData as any).online_link : eventData.location}
                                 </p>
@@ -3845,12 +3958,12 @@ const EventDetails = () => {
                         </div>
                       ) : (
                         // Show message for unregistered users
-                        <div className="mt-4 bg-gray-50 dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
+                        <div className="mt-4 bg-[#0b0e14] rounded-lg p-4 border border-[#292d30]">
                           <div className="flex items-center gap-3">
-                            <User className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                            <User className="w-5 h-5 text-[#a1a4a5]" />
                             <div>
-                              <h4 className="font-medium text-gray-900 dark:text-gray-100">RSVP to see meeting details</h4>
-                              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                              <h4 className="font-medium text-[#ffffff]">RSVP to see meeting details</h4>
+                              <p className="text-sm text-[#a1a4a5] mt-1">
                                 Meeting details will be available after you register for the event.
                               </p>
                             </div>
@@ -3868,14 +3981,14 @@ const EventDetails = () => {
         {/* QR Code Modal */}
         {showQRCode && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-white dark:bg-gray-800 rounded-lg p-4 w-80 mx-4">
+            <div className="bg-[#000000] rounded-lg p-4 w-80 mx-4">
               <div className="flex justify-between items-start mb-3">
-                <h2 className="text-base font-bold text-gray-900 dark:text-gray-100">{eventData.title}</h2>
+                <h2 className="text-base font-bold text-[#ffffff]">{eventData.title}</h2>
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => { triggerHapticFeedback(); setShowQRCode(false); }}
-                  className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+                  className="p-1 hover:bg-[#0b0e14] text-[#a1a4a5] hover:text-[#ffffff]"
                 >
                   <X className="w-4 h-4" />
                 </Button>
@@ -3891,15 +4004,15 @@ const EventDetails = () => {
                 />
               </div>
 
-              <div className="border-t border-gray-200 dark:border-gray-700 pt-3">
+              <div className="border-t border-[#292d30] pt-3">
                 <div className="space-y-1">
                   <div>
-                    <label className="text-xs font-medium text-gray-500 dark:text-gray-400">Name</label>
-                    <p className="text-sm text-gray-900 dark:text-gray-100">{profileData?.full_name || user?.email || 'User'}</p>
+                    <label className="text-xs font-medium text-[#a1a4a5]">Name</label>
+                    <p className="text-sm text-[#ffffff]">{profileData?.full_name || user?.email || 'User'}</p>
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-gray-500 dark:text-gray-400">Email</label>
-                    <p className="text-sm text-gray-900 dark:text-gray-100">{user?.email}</p>
+                    <label className="text-xs font-medium text-[#a1a4a5]">Email</label>
+                    <p className="text-sm text-[#ffffff]">{user?.email}</p>
                   </div>
                 </div>
               </div>
@@ -3919,17 +4032,17 @@ const EventDetails = () => {
         {/* Notification Permission Prompt Modal */}
         {showNotificationPrompt && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-white dark:bg-gray-800 rounded-lg p-6 w-[90vw] max-w-md mx-4">
+            <div className="bg-[#000000] rounded-lg p-6 w-[90vw] max-w-md mx-4">
               <div className="text-center">
                 <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900/20 rounded-full flex items-center justify-center mx-auto mb-4">
                   <Bell className="w-8 h-8 text-blue-600 dark:text-blue-400" />
                 </div>
 
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                <h3 className="text-lg font-semibold text-[#ffffff] mb-2">
                   Never Miss Your Events!
                 </h3>
 
-                <p className="text-gray-600 dark:text-gray-400 mb-6 text-sm">
+                <p className="text-[#a1a4a5] mb-6 text-sm">
                   Enable notifications to get reminders about your upcoming events. We'll notify you 24 hours before, 1 hour before, and 15 minutes before each event starts.
                 </p>
 
@@ -3949,13 +4062,13 @@ const EventDetails = () => {
                   <Button
                     onClick={() => { triggerHapticFeedback(); setShowNotificationPrompt(false); }}
                     variant="outline"
-                    className="text-gray-600 dark:text-gray-400"
+                    className="text-[#a1a4a5]"
                   >
                     Maybe Later
                   </Button>
                 </div>
 
-                <p className="text-xs text-gray-500 dark:text-gray-500 mt-3">
+                <p className="text-xs text-[#a1a4a5] mt-3">
                   You can always change this later in Settings
                 </p>
               </div>
@@ -3968,13 +4081,13 @@ const EventDetails = () => {
           <div className="fixed inset-0 z-50">
             {isPaidEvent && (paymentStatus === 'pending' || paymentStatus === 'rejected') ? (
               <div className="flex items-center justify-center min-h-screen bg-black bg-opacity-50">
-                <div className="bg-white dark:bg-gray-800 rounded-lg p-6 max-w-md mx-4">
+                <div className="bg-[#000000] rounded-lg p-6 max-w-md mx-4">
                   <div className="text-center">
                     <XCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-                    <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                    <h3 className="text-lg font-semibold text-[#ffffff] mb-2">
                       {paymentStatus === 'pending' ? 'Payment Pending' : 'Payment Rejected'}
                     </h3>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                    <p className="text-sm text-[#a1a4a5] mb-4">
                       {paymentStatus === 'pending'
                         ? 'Your payment is being verified. Please wait for host approval.'
                         : 'Your payment was rejected. Please contact the host for assistance.'
@@ -4114,14 +4227,14 @@ const EventDetails = () => {
             <DrawerContent
               overlayClassName="bg-black/20 backdrop-blur-sm"
               showHandle={false}
-              className="px-4 pb-0 rounded-t-[32px] max-h-[85vh] flex flex-col bg-white/85 dark:bg-gray-950/85 backdrop-blur-2xl border-t border-gray-200/40 dark:border-white/20"
+              className="px-4 pb-0 rounded-t-[32px] max-h-[85vh] flex flex-col bg-[#000000] border border-[#292d30] rounded-t-[16px] max-h-[85vh] flex flex-col"
             >
-              <DrawerHeader className="px-0 pb-3 flex flex-row items-start justify-between border-b border-gray-300/70 dark:border-white/10 text-left">
+              <DrawerHeader className="px-0 pb-3 flex flex-row items-start justify-between border-b border-[#292d30] text-left">
                 <div>
-                  <DrawerTitle className="text-lg font-semibold text-gray-900 dark:text-gray-50">
+                  <DrawerTitle className="text-lg font-semibold text-[#ffffff]">
                     {attendees.length} Going
                   </DrawerTitle>
-                  <DrawerDescription className="text-sm text-gray-500 dark:text-gray-400">
+                  <DrawerDescription className="text-sm text-[#a1a4a5]">
                     People attending this event
                   </DrawerDescription>
                 </div>
@@ -4129,7 +4242,7 @@ const EventDetails = () => {
                   variant="ghost"
                   size="icon"
                   onClick={() => setShowAttendeesDrawer(false)}
-                  className="rounded-full h-8 w-8 bg-white/10 hover:bg-white/20 dark:bg-black/20 dark:hover:bg-black/40 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+                  className="rounded-full h-8 w-8 bg-white/10 hover:bg-white/20 dark:bg-black/20 dark:hover:bg-black/40 text-[#a1a4a5] hover:text-[#ffffff]"
                 >
                   <X className="w-4 h-4" />
                 </Button>
@@ -4146,27 +4259,27 @@ const EventDetails = () => {
                         >
                           <ProfileImage avatarUrl={attendee?.avatar_url} fullName={attendee?.full_name} email={attendee?.email} size="md" showBorder={false} />
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{attendee?.full_name || 'Attendee'}</p>
+                            <p className="text-sm font-medium text-[#ffffff] truncate">{attendee?.full_name || 'Attendee'}</p>
                           </div>
                         </div>
                       ))}
                     </div>
                   ) : (
                     <div className="flex flex-col items-center justify-center py-12 text-center">
-                      <Users className="w-10 h-10 text-gray-300 dark:text-gray-600 mb-3" />
-                      <p className="text-sm text-gray-500 dark:text-gray-400">No attendees yet</p>
-                      <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Be the first to register!</p>
+                      <Users className="w-10 h-10 text-[#6e727a] mb-3" />
+                      <p className="text-sm text-[#a1a4a5]">No attendees yet</p>
+                      <p className="text-xs text-[#a1a4a5] mt-1">Be the first to register!</p>
                     </div>
                   )}
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
-                  <div className="w-14 h-14 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-4">
-                    <LogIn className="w-7 h-7 text-gray-400 dark:text-gray-500" />
+                  <div className="w-14 h-14 rounded-full bg-[#000000] flex items-center justify-center mb-4">
+                    <LogIn className="w-7 h-7 text-[#a1a4a5]" />
                   </div>
-                  <p className="text-base font-medium text-gray-900 dark:text-gray-100 mb-1">Log in to view attendees</p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">Sign in to see who's attending this event.</p>
-                  <Button onClick={() => { triggerHapticFeedback(); setShowAttendeesDrawer(false); navigate(`/auth?redirectTo=${encodeURIComponent(window.location.pathname)}`); }} className="bg-gray-600 hover:bg-gray-700 text-white px-6">Log In</Button>
+                  <p className="text-base font-medium text-[#ffffff] mb-1">Log in to view attendees</p>
+                  <p className="text-sm text-[#a1a4a5] mb-5">Sign in to see who's attending this event.</p>
+                  <Button onClick={() => { triggerHapticFeedback(); setShowAttendeesDrawer(false); navigate(`/auth?redirectTo=${encodeURIComponent(window.location.pathname)}`); }} className="bg-[#3b9eff] hover:bg-[#3b9eff]/90 text-[#000000] px-6">Log In</Button>
                 </div>
               )}
             </DrawerContent>
@@ -4175,13 +4288,13 @@ const EventDetails = () => {
           <Dialog open={showAttendeesDrawer} onOpenChange={setShowAttendeesDrawer}>
             <DialogContent
               overlayClassName="bg-black/20 backdrop-blur-sm"
-              className="sm:max-w-md max-h-[85vh] flex flex-col p-0 rounded-[32px] overflow-hidden bg-white/85 dark:bg-gray-950/85 backdrop-blur-2xl border-gray-200/40 dark:border-white/20"
+              className="sm:max-w-md max-h-[85vh] flex flex-col p-0 rounded-[32px] overflow-hidden bg-[#000000] border border-[#292d30] rounded-[16px] flex flex-col p-0"
             >
-              <DialogHeader className="border-b border-gray-300/70 dark:border-white/10 px-5 py-4 text-left">
-                <DialogTitle className="text-lg font-semibold text-gray-900 dark:text-gray-50">
+              <DialogHeader className="border-b border-[#292d30] px-5 py-4 text-left">
+                <DialogTitle className="text-lg font-semibold text-[#ffffff]">
                   {attendees.length} Going
                 </DialogTitle>
-                <DialogDescription className="text-sm text-gray-500 dark:text-gray-400">
+                <DialogDescription className="text-sm text-[#a1a4a5]">
                   People attending this event
                 </DialogDescription>
               </DialogHeader>
@@ -4197,27 +4310,27 @@ const EventDetails = () => {
                         >
                           <ProfileImage avatarUrl={attendee?.avatar_url} fullName={attendee?.full_name} email={attendee?.email} size="md" showBorder={false} />
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{attendee?.full_name || 'Attendee'}</p>
+                            <p className="text-sm font-medium text-[#ffffff] truncate">{attendee?.full_name || 'Attendee'}</p>
                           </div>
                         </div>
                       ))}
                     </div>
                   ) : (
                     <div className="flex flex-col items-center justify-center py-12 text-center">
-                      <Users className="w-10 h-10 text-gray-300 dark:text-gray-600 mb-3" />
-                      <p className="text-sm text-gray-500 dark:text-gray-400">No attendees yet</p>
-                      <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Be the first to register!</p>
+                      <Users className="w-10 h-10 text-[#6e727a] mb-3" />
+                      <p className="text-sm text-[#a1a4a5]">No attendees yet</p>
+                      <p className="text-xs text-[#a1a4a5] mt-1">Be the first to register!</p>
                     </div>
                   )}
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
-                  <div className="w-14 h-14 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-4">
-                    <LogIn className="w-7 h-7 text-gray-400 dark:text-gray-500" />
+                  <div className="w-14 h-14 rounded-full bg-[#000000] flex items-center justify-center mb-4">
+                    <LogIn className="w-7 h-7 text-[#a1a4a5]" />
                   </div>
-                  <p className="text-base font-medium text-gray-900 dark:text-gray-100 mb-1">Log in to view attendees</p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">Sign in to see who's attending this event.</p>
-                  <Button onClick={() => { triggerHapticFeedback(); setShowAttendeesDrawer(false); navigate(`/auth?redirectTo=${encodeURIComponent(window.location.pathname)}`); }} className="bg-gray-600 hover:bg-gray-700 text-white px-6">Log In</Button>
+                  <p className="text-base font-medium text-[#ffffff] mb-1">Log in to view attendees</p>
+                  <p className="text-sm text-[#a1a4a5] mb-5">Sign in to see who's attending this event.</p>
+                  <Button onClick={() => { triggerHapticFeedback(); setShowAttendeesDrawer(false); navigate(`/auth?redirectTo=${encodeURIComponent(window.location.pathname)}`); }} className="bg-[#3b9eff] hover:bg-[#3b9eff]/90 text-[#000000] px-6">Log In</Button>
                 </div>
               )}
             </DialogContent>
@@ -4230,34 +4343,34 @@ const EventDetails = () => {
             <>
               {!user ? (
                 <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
-                  <div className="w-14 h-14 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-4">
-                    <LogIn className="w-7 h-7 text-gray-400 dark:text-gray-500" />
+                  <div className="w-14 h-14 rounded-full bg-[#000000] flex items-center justify-center mb-4">
+                    <LogIn className="w-7 h-7 text-[#a1a4a5]" />
                   </div>
-                  <p className="text-base font-medium text-gray-900 dark:text-gray-100 mb-1">
+                  <p className="text-base font-medium text-[#ffffff] mb-1">
                     Log in to view resources
                   </p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">
+                  <p className="text-sm text-[#a1a4a5] mb-5">
                     Sign in to access files shared by the host for this event.
                   </p>
                   <Button
                     onClick={() => { triggerHapticFeedback(); setShowResourcesModal(false); navigate(`/auth?redirectTo=${encodeURIComponent(window.location.pathname)}`); }}
-                    className="bg-gray-600 hover:bg-gray-700 text-white px-6"
+                    className="bg-[#3b9eff] hover:bg-[#3b9eff]/90 text-[#000000] px-6"
                   >
                     Log In
                   </Button>
                 </div>
               ) : isLoadingResources ? (
                 <div className="space-y-2">
-                  <Skeleton className="h-4 w-40 bg-gray-300 dark:bg-gray-700" />
-                  <Skeleton className="h-10 w-full rounded-lg bg-gray-200 dark:bg-gray-800" />
-                  <Skeleton className="h-10 w-full rounded-lg bg-gray-200 dark:bg-gray-800" />
+                  <Skeleton className="h-4 w-40 bg-[#0b0e14]" />
+                  <Skeleton className="h-10 w-full rounded-lg bg-[#000000]" />
+                  <Skeleton className="h-10 w-full rounded-lg bg-[#000000]" />
                 </div>
               ) : resourcesError ? (
                 <p className="text-sm text-red-600 dark:text-red-400">
                   {resourcesError}
                 </p>
               ) : !resourceFiles.length ? (
-                <p className="text-sm text-gray-600 dark:text-gray-400">
+                <p className="text-sm text-[#a1a4a5]">
                   No resources have been shared for this event yet.
                 </p>
               ) : (
@@ -4279,7 +4392,7 @@ const EventDetails = () => {
                             {file.displayName || getResourceDisplayName(file.name)}
                           </span>
                         </div>
-                        <div className="ml-3 flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                        <div className="ml-3 flex items-center gap-2 text-xs text-[#a1a4a5]">
                           {file.size > 0 && (
                             <span>
                               {(file.size / 1024 / 1024 >= 0.1
@@ -4331,14 +4444,14 @@ const EventDetails = () => {
               <DrawerContent
                 overlayClassName="bg-black/20 backdrop-blur-sm"
                 showHandle={false}
-                className="px-4 pb-0 rounded-t-[32px] max-h-[85vh] flex flex-col bg-white/85 dark:bg-gray-950/85 backdrop-blur-2xl border-t border-gray-200/40 dark:border-white/20"
+                className="px-4 pb-0 rounded-t-[32px] max-h-[85vh] flex flex-col bg-[#000000] border border-[#292d30] rounded-t-[16px] max-h-[85vh] flex flex-col"
               >
-                <DrawerHeader className="px-0 pb-3 flex flex-row items-start justify-between border-b border-gray-300/70 dark:border-white/10 text-left">
+                <DrawerHeader className="px-0 pb-3 flex flex-row items-start justify-between border-b border-[#292d30] text-left">
                   <div>
-                    <DrawerTitle className="text-lg font-semibold text-gray-900 dark:text-gray-50">
+                    <DrawerTitle className="text-lg font-semibold text-[#ffffff]">
                       Event Resources
                     </DrawerTitle>
-                    <DrawerDescription className="text-sm text-gray-500 dark:text-gray-400">
+                    <DrawerDescription className="text-sm text-[#a1a4a5]">
                       All files shared by the host for this event.
                     </DrawerDescription>
                   </div>
@@ -4346,7 +4459,7 @@ const EventDetails = () => {
                     variant="ghost"
                     size="icon"
                     onClick={() => setShowResourcesModal(false)}
-                    className="rounded-full h-8 w-8 bg-white/10 hover:bg-white/20 dark:bg-black/20 dark:hover:bg-black/40 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+                    className="rounded-full h-8 w-8 bg-white/10 hover:bg-white/20 dark:bg-black/20 dark:hover:bg-black/40 text-[#a1a4a5] hover:text-[#ffffff]"
                   >
                     <X className="w-4 h-4" />
                   </Button>
@@ -4360,13 +4473,13 @@ const EventDetails = () => {
             <Dialog open={showResourcesModal} onOpenChange={setShowResourcesModal}>
               <DialogContent
                 overlayClassName="bg-black/20 backdrop-blur-sm"
-                className="sm:max-w-lg max-h-[85vh] flex flex-col p-0 rounded-[32px] overflow-hidden bg-white/85 dark:bg-gray-950/85 backdrop-blur-2xl border-gray-200/40 dark:border-white/20"
+                className="sm:max-w-lg max-h-[85vh] flex flex-col p-0 rounded-[32px] overflow-hidden bg-[#000000] border border-[#292d30] rounded-[16px] flex flex-col p-0"
               >
-                <DialogHeader className="border-b border-gray-300/70 dark:border-white/10 px-5 py-4 text-left">
-                  <DialogTitle className="text-lg font-semibold text-gray-900 dark:text-gray-50">
+                <DialogHeader className="border-b border-[#292d30] px-5 py-4 text-left">
+                  <DialogTitle className="text-lg font-semibold text-[#ffffff]">
                     Event Resources
                   </DialogTitle>
-                  <DialogDescription className="text-sm text-gray-500 dark:text-gray-400">
+                  <DialogDescription className="text-sm text-[#a1a4a5]">
                     All files shared by the host for this event.
                   </DialogDescription>
                 </DialogHeader>
@@ -4404,7 +4517,7 @@ const EventDetails = () => {
               exit={isMobile ? { y: "100%", x: 0 } : { x: "100%", y: 0 }}
               transition={{ type: "spring", damping: 32, stiffness: 350 }}
               className={cn(
-                "fixed bg-white/95 dark:bg-gray-950/95 backdrop-blur-2xl shadow-2xl z-[70] border-gray-100 dark:border-white/5 flex flex-col font-inter overflow-hidden",
+                "fixed bg-[#000000] border border-[#292d30] z-[70] flex flex-col font-inter overflow-hidden",
                 isMobile
                   ? "bottom-0 left-0 right-0 h-[75vh] rounded-t-[32px] border-t w-full"
                   : "top-[60px] right-3 bottom-3 w-[clamp(400px,32vw,500px)] rounded-[28px] border shadow-2xl"
@@ -4413,20 +4526,20 @@ const EventDetails = () => {
 
               {/* Sidebar Header */}
               <div className={cn(
-                "relative p-4 border-b border-gray-100 dark:border-white/10 flex items-center justify-between transition-all",
-                isMobile ? "bg-white dark:bg-gray-950" : "bg-white/80 dark:bg-gray-900/80 backdrop-blur-md"
+                "relative p-4 border-b border-[#292d30] flex items-center justify-between transition-all",
+                isMobile ? "bg-[#000000]" : "bg-[#000000]"
               )}>
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-white dark:bg-white flex items-center justify-center border border-gray-100 dark:border-white/10 shadow-sm overflow-hidden p-0">
+                  <div className="w-9 h-9 rounded-full bg-[#0b0e14] flex items-center justify-center border border-[#292d30] overflow-hidden">
                     <img src="/assets/images/branding/icon-192x192.png" alt="Nexus Logo" className="w-full h-full object-cover" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold tracking-tight text-gray-900 dark:text-gray-100">
+                    <h3 className="text-sm font-bold tracking-tight text-[#ffffff]">
                       Nexus AI
                     </h3>
                     <div className="flex items-center gap-1.5">
                       <div className="w-1.5 h-1.5 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.4)] animate-pulse" />
-                      <p className="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest">Assistant</p>
+                      <p className="text-[10px] font-bold text-[#a1a4a5] uppercase tracking-widest">Assistant</p>
                     </div>
                   </div>
                 </div>
@@ -4437,7 +4550,7 @@ const EventDetails = () => {
                         variant="ghost"
                         size="icon"
                         onClick={() => setIsAISidebarOpen(false)}
-                        className="rounded-full w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors"
+                        className="rounded-full w-9 h-9 hover:bg-[#0b0e14] text-[#a1a4a5] hover:text-[#ffffff] transition-colors"
                       >
                         <X className="w-5 h-5" />
                       </Button>
@@ -4452,15 +4565,15 @@ const EventDetails = () => {
               {/* Sidebar Content (Scrollable) with Gradient Edge Masks */}
               <div className="flex-1 relative overflow-hidden">
                 {/* Top Fade Mask */}
-                <div className="absolute top-0 left-0 right-0 h-8 bg-gradient-to-b from-white dark:from-gray-950 to-transparent z-10 pointer-events-none opacity-80" />
+                <div className="absolute top-0 left-0 right-0 h-8 bg-gradient-to-b from-[#0b0e14] from-[#0b0e14] to-transparent z-10 pointer-events-none opacity-80" />
 
                 <div className="h-full overflow-y-auto p-5 py-8 space-y-8 no-scrollbar scroll-smooth">
                   {/* AI Welcome Message (Always shows if no chat exists) */}
                   {aiMessages.length === 0 && (
                     <div className="flex items-start gap-4">
-                      <div className="relative p-4 rounded-2xl bg-gray-50/50 dark:bg-white/[0.02] border border-gray-200 dark:border-white/15 shadow-sm">
-                        <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed font-normal">
-                          Hello! I'm the assistant for <span className="font-semibold text-gray-900 dark:text-white underline decoration-gray-200 dark:decoration-white/10 underline-offset-4">{eventData?.title}</span>.
+                      <div className="relative p-4 rounded-2xl bg-[#0b0e14] border border-[#292d30]">
+                        <p className="text-sm text-[#f0f0f0] leading-relaxed font-normal">
+                          Hello! I'm the assistant for <span className="font-semibold text-[#ffffff] underline decoration-[#292d30] underline-offset-4">{eventData?.title}</span>.
                           I can provide insights on the schedule, venue details, or assist with any event-specific inquiries.
                         </p>
                       </div>
@@ -4480,7 +4593,7 @@ const EventDetails = () => {
                         {/* Chat Avatars */}
                         <div className="flex-shrink-0 mb-1">
                           {msg.role === 'user' ? (
-                            <div className="w-6 h-6 rounded-full overflow-hidden border border-gray-100 dark:border-white/10 shadow-sm">
+                            <div className="w-6 h-6 rounded-full overflow-hidden border border-[#292d30]">
                               <ProfileImage
                                 avatarUrl={profileData?.avatar_url}
                                 fullName={profileData?.full_name}
@@ -4490,7 +4603,7 @@ const EventDetails = () => {
                               />
                             </div>
                           ) : (
-                            <div className="w-6 h-6 rounded-full bg-white dark:bg-white flex items-center justify-center border border-gray-100/50 dark:border-white/5 overflow-hidden p-0 shadow-sm">
+                        <div className="w-6 h-6 rounded-full bg-[#0b0e14] flex items-center justify-center border border-[#292d30] overflow-hidden">
                               <img src="/assets/images/branding/icon-192x192.png" alt="Nexus Logo" className="w-full h-full object-cover" />
                             </div>
                           )}
@@ -4499,8 +4612,8 @@ const EventDetails = () => {
                         <div className={cn(
                           "max-w-[80%] p-3 px-4 rounded-2xl text-[13px] leading-relaxed shadow-sm transition-all",
                           msg.role === 'user'
-                            ? "bg-gray-900 dark:bg-white text-white dark:text-gray-900 rounded-br-none font-medium"
-                            : "bg-white dark:bg-white/[0.04] border border-gray-200 dark:border-white/15 text-gray-700 dark:text-gray-300 rounded-bl-none"
+                            ? "bg-[#3b9eff] text-[#000000] rounded-br-none font-medium"
+                            : "bg-[#0b0e14] border border-[#292d30] text-[#f0f0f0] rounded-bl-none"
                         )}>
                           {msg.role === 'assistant' ? (
                             <div className="prose prose-xs dark:prose-invert prose-p:leading-relaxed prose-pre:bg-black/5 dark:prose-pre:bg-white/5 prose-pre:p-2 prose-pre:rounded-lg max-w-none font-normal">
@@ -4536,13 +4649,13 @@ const EventDetails = () => {
 
                     {isAiLoading && (
                       <div className="flex items-end gap-2 px-1">
-                        <div className="w-6 h-6 rounded-full bg-white dark:bg-white flex items-center justify-center border border-gray-100/50 dark:border-white/5 overflow-hidden p-0 shadow-sm">
+                        <div className="w-6 h-6 rounded-full bg-white dark:bg-white flex items-center justify-center border border-[#292d30] overflow-hidden p-0">
                           <img src="/assets/images/branding/icon-192x192.png" alt="Nexus Logo" className="w-full h-full object-cover opacity-60 animate-pulse" />
                         </div>
-                        <div className="bg-gray-50/50 dark:bg-white/[0.02] border border-gray-100/30 dark:border-white/5 p-3 rounded-2xl rounded-bl-none flex gap-1 items-center shadow-sm">
-                          <div className="w-1 h-1 rounded-full bg-gray-400/50 animate-bounce [animation-delay:-0.3s]" />
-                          <div className="w-1 h-1 rounded-full bg-gray-400/50 animate-bounce [animation-delay:-0.15s]" />
-                          <div className="w-1 h-1 rounded-full bg-gray-400/50 animate-bounce" />
+                        <div className="bg-[#0b0e14] border border-[#292d30] p-3 rounded-2xl rounded-bl-none flex gap-1 items-center">
+                          <div className="w-1 h-1 rounded-full bg-[#a1a4a5] [animation-delay:-0.3s]" />
+                          <div className="w-1 h-1 rounded-full bg-[#a1a4a5] [animation-delay:-0.15s]" />
+                          <div className="w-1 h-1 rounded-full bg-[#a1a4a5]" />
                         </div>
                       </div>
                     )}
@@ -4552,13 +4665,13 @@ const EventDetails = () => {
                   {/* Minimal Quick Actions (Only shows if no chat and has credits) */}
                   {aiMessages.length === 0 && (remainingCredits === null || remainingCredits >= 5) && (
                     <div className="space-y-3 pt-4">
-                      <p className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-[0.2em] px-1">Suggested</p>
+                      <p className="text-[11px] font-bold text-[#a1a4a5] uppercase tracking-[0.2em] px-1">Suggested</p>
                       <div className="grid gap-2">
                         {["Full schedule?", "Venue location?", "Event rules?"].map((q, i) => (
                           <button
                             key={i}
                             onClick={() => handleSendMessage(q)}
-                            className="w-full text-left p-3.5 text-[13px] rounded-xl border border-gray-200 dark:border-white/20 bg-white/50 dark:bg-white/[0.01] hover:bg-gray-50 dark:hover:bg-white/[0.03] text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-all flex items-center justify-between group shadow-sm"
+                            className="w-full text-left p-3.5 text-[13px] rounded-xl border border-[#292d30] bg-[#000000] hover:bg-[#0b0e14] text-[#a1a4a5] hover:text-[#ffffff] transition-all flex items-center justify-between group"
                           >
                             {q}
                             <ArrowRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-all transform translate-x-1 group-hover:translate-x-0" />
@@ -4570,25 +4683,25 @@ const EventDetails = () => {
                 </div>
 
                 {/* Bottom Fade Mask */}
-                <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-white dark:from-gray-950 via-white/80 dark:via-gray-950/80 to-transparent z-10 pointer-events-none" />
+                <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-[#0b0e14] from-[#0b0e14] via-[#0b0e14]/80 to-transparent z-10 pointer-events-none" />
               </div>
 
               {/* Sidebar Input Area */}
-              <div className="p-5 bg-white dark:bg-gray-950/80 border-t border-gray-200 dark:border-white/10">
+              <div className="p-5 bg-white dark:bg-[#000000] border-t border-[#292d30]">
                 {remainingCredits === null || remainingCredits >= 5 ? (
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
                       handleSendMessage();
                     }}
-                    className="relative flex items-center gap-2 bg-white/40 dark:bg-white/[0.02] border border-gray-300 dark:border-white/20 rounded-2xl pl-4 pr-1.5 py-1.5 focus-within:border-gray-400 dark:focus-within:border-white/40 transition-all shadow-sm"
+                    className="relative flex items-center gap-2 bg-[#0b0e14] border border-[#292d30] rounded-[6px] pl-4 pr-1.5 py-1.5 focus-within:border-[#9281f7] transition-all"
                   >
                     <input
                       type="text"
                       value={aiInputValue}
                       onChange={(e) => setAiInputValue(e.target.value)}
                       placeholder="Message assistant..."
-                      className="flex-1 bg-transparent border-none text-[13px] outline-none text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-600 font-normal py-1"
+                      className="flex-1 bg-transparent border-none text-[13px] outline-none text-[#ffffff] placeholder:text-[#a1a4a5] font-normal py-1"
                     />
                     <button
                       type="submit"
@@ -4596,8 +4709,8 @@ const EventDetails = () => {
                       className={cn(
                         "transition-all duration-300 w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0",
                         aiInputValue.trim() && !isAiLoading
-                          ? "bg-gray-900 dark:bg-white text-white dark:text-gray-900 scale-100 rotate-0"
-                          : "text-gray-400 dark:text-gray-600 scale-90 opacity-20"
+                          ? "bg-[#3b9eff] text-[#000000] scale-100 rotate-0"
+                          : "text-[#6e727a] scale-90 opacity-20"
                       )}
                     >
                       <ArrowUp className="w-4 h-4 stroke-[3]" />
@@ -4608,16 +4721,16 @@ const EventDetails = () => {
                   <motion.div
                     initial={{ opacity: 0, scale: 0.98 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    className="mt-4 p-3 rounded-2xl bg-gray-50 dark:bg-white/[0.02] border border-gray-200 dark:border-white/5 flex flex-col items-center justify-center gap-2"
+                    className="mt-4 p-3 rounded-2xl bg-[#0b0e14] border border-[#292d30] flex flex-col items-center justify-center gap-2"
                   >
                     <div className="flex items-center gap-2.5">
                       <CircleOff className="w-3.5 h-3.5 text-red-500/80" />
-                      <p className="text-[11px] text-gray-500 dark:text-gray-400 font-bold uppercase tracking-widest">
+                      <p className="text-[11px] text-[#a1a4a5] font-bold uppercase tracking-widest">
                         Usage limit reached
                       </p>
                     </div>
                     {nextRefreshLabel && (
-                      <p className="text-[10px] text-gray-400 dark:text-gray-500 font-semibold uppercase tracking-widest">
+                      <p className="text-[10px] text-[#a1a4a5] font-semibold uppercase tracking-widest">
                         Refreshes {nextRefreshLabel}
                       </p>
                     )}

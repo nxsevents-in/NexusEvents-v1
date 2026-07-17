@@ -752,21 +752,22 @@ const Auth = () => {
 
               <div className="space-y-3">
                 <Button
+                  variant="liquidGlass"
                   onClick={handleResendVerification}
                   disabled={isLoading}
-                  className={`${authButtonMotion} h-11 w-full rounded-md border border-white bg-white text-sm font-semibold text-black hover:bg-white/90 disabled:opacity-40`}
+                  className={`${authButtonMotion} h-11 w-full disabled:opacity-40`}
                 >
                   {isLoading ? "Sending..." : "Resend Verification Email"}
                 </Button>
 
                 <Button
+                  variant="liquidGlassSecondary"
                   onClick={() => {
                     haptics.tap();
                     setVerificationError(null);
                     navigate("/auth");
                   }}
-                  variant="ghost"
-                  className={`${authButtonMotion} h-11 w-full rounded-md border border-white/12 bg-transparent text-sm font-medium text-[var(--color-bone-white)] hover:border-white/30 hover:bg-white/[0.04] hover:text-white`}
+                  className={`${authButtonMotion} h-11 w-full`}
                 >
                   Back to Sign In
                 </Button>
@@ -824,13 +825,13 @@ const Auth = () => {
                   Check your email for password reset instructions
                 </p>
                 <Button
+                  variant="liquidGlassSecondary"
                   onClick={() => {
                     haptics.tap();
                     setResetEmailSent(false);
                   }}
-                  variant="ghost"
                   size="sm"
-                  className={`${authButtonMotion} w-full rounded-md border border-[var(--color-pulse-green)]/30 text-[var(--color-pulse-green)] hover:bg-[var(--color-pulse-green)]/10`}
+                  className={`${authButtonMotion} w-full`}
                 >
                   Back to Sign In
                 </Button>
@@ -1252,11 +1253,12 @@ const Auth = () => {
                 </div>
 
                 <Button
+                  variant="liquidGlass"
                   onClick={handleResetPassword}
                   disabled={
                     isLoading || !newPassword || !confirmPassword || !otpCode
                   }
-                  className={`${authButtonMotion} h-11 w-full rounded-md border border-white bg-white text-sm font-semibold text-black hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40`}
+                  className={`${authButtonMotion} h-11 w-full disabled:cursor-not-allowed disabled:opacity-40`}
                 >
                   {isLoading ? (
                     <Loader className="mr-2 h-4 w-4 animate-spin" />
@@ -1301,6 +1303,7 @@ const Auth = () => {
             {authMode !== "reset-password" && (
               <div className="mb-4">
                 <Button
+                  variant="liquidGlass"
                   onClick={
                     authMode === "password"
                       ? handleAuth
@@ -1312,7 +1315,6 @@ const Auth = () => {
                     isLoading ||
                     (authMode === "password" && (!email || !password)) ||
                     (authMode === "forgot-password" && !email) ||
-                    // Block when disposable email detected
                     (isSignUp &&
                       authMode === "password" &&
                       isDisposableEmail === true) ||
@@ -1323,7 +1325,7 @@ const Auth = () => {
                         firstName.trim().length < 1 ||
                         lastName.trim().length < 1))
                   }
-                  className={`${authButtonMotion} h-11 w-full rounded-md border border-white bg-white text-sm font-semibold text-black hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40`}
+                  className={`${authButtonMotion} h-11 w-full disabled:cursor-not-allowed disabled:opacity-40`}
                 >
                   {isLoading
                     ? "Loading..."
@@ -1353,8 +1355,8 @@ const Auth = () => {
                 <Button
                   onClick={handleGoogleSignIn}
                   disabled={isLoading}
-                  variant="outline"
-                  className={`${authButtonMotion} h-11 w-full rounded-md border border-white/12 bg-white/[0.02] text-sm font-medium text-white hover:border-white/25 hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-40`}
+                  variant="liquidGlassSecondary"
+                  className={`${authButtonMotion} h-11 w-full disabled:cursor-not-allowed disabled:opacity-40`}
                 >
                   <svg className="w-5 h-5 mr-3" viewBox="0 0 24 24">
                     <path

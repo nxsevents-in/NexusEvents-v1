@@ -20,6 +20,8 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
         hero: "border border-border bg-background text-foreground hover:border-primary hover:text-primary font-semibold",
         glass: "bg-background/80 border border-border text-foreground backdrop-blur-sm hover:bg-accent",
+        liquidGlass: "glass-btn !rounded-[var(--glass-btn-radius)] text-foreground",
+        liquidGlassSecondary: "glass-btn glass-btn-secondary !rounded-[var(--glass-btn-radius-sec)] text-foreground",
       },
       size: {
         default: "h-10 px-4 py-2",

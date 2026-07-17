@@ -463,7 +463,7 @@ const Settings = () => {
         <div className="text-center">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">Authentication Required</h2>
           <p className="text-gray-600 dark:text-gray-400 mb-4">Please sign in to access your settings.</p>
-          <Button onClick={() => navigate("/auth")} className="bg-gray-600 hover:bg-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 text-white">
+          <Button variant="liquidGlassSecondary" onClick={() => navigate("/auth")}>
             Sign In
           </Button>
           </div>
@@ -714,16 +714,10 @@ const Settings = () => {
       {/* Save Changes Button */}
       <div className="flex justify-start">
         <Button
+          variant="liquidGlass"
           onClick={handleSaveChanges}
           disabled={isLoading || isValidatingImage}
-          className="bg-gray-800 hover:bg-gray-900 dark:bg-gray-700 dark:hover:bg-gray-600 text-white px-6 py-3 rounded-lg font-medium flex items-center space-x-2 disabled:opacity-50 shadow-none ring-0 outline-none"
-          style={{
-            boxShadow: 'none',
-            outline: 'none',
-            border: 'none',
-            filter: 'none',
-            textShadow: 'none'
-          }}
+          className="px-6 py-3 font-medium flex items-center space-x-2 disabled:opacity-50"
         >
           <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
           <span>{isValidatingImage ? "Validating image..." : isLoading ? "Saving..." : "Save Changes"}</span>

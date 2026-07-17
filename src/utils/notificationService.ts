@@ -680,6 +680,86 @@ export class NotificationService {
   /**
    * Create notification for a user when their transaction status changes
    */
+  /** Event title helper for the waitlist notifications below. */
+  private static async getEventTitle(eventId: string): Promise<string | null> {
+    const { data, error } = await supabase
+      .from('events')
+      .select('title')
+      .eq('id', eventId)
+      .single();
+    if (error || !data) return null;
+    return data.title;
+  }
+
+  /** Confirm to a user that they've joined an event's waitlist (PRD-6). */
+  static async notifyWaitlistJoined(eventId: string, userId: string, position?: number | null) {
+    try {
+      const title = await this.getEventTitle(eventId);
+      if (!title) return;
+      const where = position ? ` You're #${position} in line.` : '';
+      await this.createUserNotification(
+        userId,
+        "You're on the waitlist",
+        `You joined the waitlist for "${title}".${where} We'll let you know if a spot opens up.`,
+        'info',
+        eventId,
+      );
+    } catch (error) {
+      console.error('Error notifying waitlist join:', error);
+    }
+  }
+
+  /** Tell a user a spot opened up and they can claim it (claim mode). */
+  static async notifyWaitlistOffer(eventId: string, userId: string) {
+    try {
+      const title = await this.getEventTitle(eventId);
+      if (!title) return;
+      await this.createUserNotification(
+        userId,
+        '🎟️ A spot opened up!',
+        `A seat is available for "${title}". Claim it before your window expires.`,
+        'success',
+        eventId,
+      );
+    } catch (error) {
+      console.error('Error notifying waitlist offer:', error);
+    }
+  }
+
+  /** Tell a user they've been registered off the waitlist. */
+  static async notifyWaitlistPromoted(eventId: string, userId: string) {
+    try {
+      const title = await this.getEventTitle(eventId);
+      if (!title) return;
+      await this.createUserNotification(
+        userId,
+        "You're in!",
+        `You've been registered for "${title}" from the waitlist.`,
+        'success',
+        eventId,
+      );
+    } catch (error) {
+      console.error('Error notifying waitlist promotion:', error);
+    }
+  }
+
+  /** Tell a user their claim offer expired before they claimed it. */
+  static async notifyWaitlistOfferExpired(eventId: string, userId: string) {
+    try {
+      const title = await this.getEventTitle(eventId);
+      if (!title) return;
+      await this.createUserNotification(
+        userId,
+        'Waitlist offer expired',
+        `Your spot for "${title}" passed to the next person. You're still on the waitlist for the next opening.`,
+        'warning',
+        eventId,
+      );
+    } catch (error) {
+      console.error('Error notifying waitlist expiry:', error);
+    }
+  }
+
   static async notifyUserOnTransactionStatusChange(transactionId: string, status: 'verified' | 'rejected' | 'cancelled') {
     try {
       // Get transaction details

@@ -305,18 +305,12 @@ const MyEvents = () => {
                 </div>
                 <div className="mt-6 text-center">
                   <Button
+                    variant="liquidGlass"
                     onClick={() => {
                       haptics.tap();
                       navigate("/create-event");
                     }}
-                    className="bg-gray-600 hover:bg-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 text-white px-6 py-2 rounded-lg shadow-none ring-0 outline-none"
-                    style={{
-                      boxShadow: 'none',
-                      outline: 'none',
-                      border: 'none',
-                      filter: 'none',
-                      textShadow: 'none'
-                    }}
+                    className="px-6 py-2"
                   >
                     Create Another Event
                   </Button>
@@ -366,18 +360,12 @@ const MyEvents = () => {
                 </p>
 
                 <Button
+                  variant="liquidGlass"
                   onClick={() => {
                     haptics.tap();
                     navigate("/create-event");
                   }}
-                  className="bg-gray-600 hover:bg-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 text-white px-6 py-2 rounded-lg shadow-none ring-0 outline-none"
-                  style={{
-                    boxShadow: 'none',
-                    outline: 'none',
-                    border: 'none',
-                    filter: 'none',
-                    textShadow: 'none'
-                  }}
+                  className="px-6 py-2"
                 >
                   Create Your First Event
                 </Button>

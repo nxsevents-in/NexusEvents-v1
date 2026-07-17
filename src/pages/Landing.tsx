@@ -157,18 +157,18 @@ const Landing = () => {
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Button
                 onClick={goToExplore}
-                variant="outline"
+                variant="liquidGlassSecondary"
                 size="lg"
-                className={`${buttonMotion} h-11 rounded-md border-white/30 bg-transparent px-5 text-sm font-semibold text-white hover:border-white/70 hover:bg-white/[0.04] hover:text-white`}
+                className={`${buttonMotion} px-5 text-sm font-semibold`}
               >
                 Explore events
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
               <Button
                 onClick={goToHosting}
-                variant="ghost"
+                variant="liquidGlass"
                 size="lg"
-                className={`${buttonMotion} h-11 rounded-md px-4 text-sm font-semibold text-[var(--color-bone-white)] hover:bg-white/[0.04] hover:text-white`}
+                className={`${buttonMotion} px-4 text-sm font-semibold`}
               >
                 Start hosting
               </Button>

@@ -565,6 +565,199 @@
     font-display: swap;
 }
 
+/* ── Liquid Glass Theme (iOS 18 / visionOS) ────────────────────────────── */
+/* Toggleable via .theme-liquid-glass on <html>. When absent, all glass-*
+   variables resolve to identity values so existing styles are unchanged. */
+
+@layer base {
+    :root {
+        /* Button glass tokens – identity defaults (no glass effect) */
+        --glass-btn-bg: transparent;
+        --glass-btn-bg-hover: transparent;
+        --glass-btn-bg-active: transparent;
+        --glass-btn-border: none;
+        --glass-btn-border-hover: none;
+        --glass-btn-shadow: none;
+        --glass-btn-shadow-hover: none;
+        --glass-btn-shadow-active: none;
+        --glass-btn-text-shadow: none;
+        --glass-btn-radius: 0px;
+        --glass-btn-radius-sec: 0px;
+        --glass-btn-backdrop: none;
+        --glass-btn-backdrop-active: none;
+        --glass-btn-hover-transform: none;
+        --glass-btn-active-transform: none;
+
+        /* Card glass tokens – identity defaults */
+        --glass-card-bg: transparent;
+        --glass-card-border: none;
+        --glass-card-radius: 0px;
+        --glass-card-shadow: none;
+        --glass-card-backdrop: none;
+        --glass-card-inner-highlight: none;
+        --glass-card-noise: 0;
+    }
+
+    .theme-liquid-glass,
+    [data-theme="liquid-glass"] {
+        --glass-btn-bg: rgba(255, 255, 255, 0.12);
+        --glass-btn-bg-hover: rgba(255, 255, 255, 0.18);
+        --glass-btn-bg-active: rgba(255, 255, 255, 0.08);
+        --glass-btn-border: 1px solid rgba(255, 255, 255, 0.25);
+        --glass-btn-border-hover: 1px solid rgba(255, 255, 255, 0.35);
+        --glass-btn-shadow:
+            inset 0 1px 1px rgba(255, 255, 255, 0.4),
+            0 4px 12px rgba(0, 0, 0, 0.15);
+        --glass-btn-shadow-hover:
+            inset 0 1px 1px rgba(255, 255, 255, 0.4),
+            0 6px 16px rgba(0, 0, 0, 0.2);
+        --glass-btn-shadow-active:
+            inset 0 1px 2px rgba(0, 0, 0, 0.2),
+            0 2px 8px rgba(0, 0, 0, 0.1);
+        --glass-btn-text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+        --glass-btn-radius: 999px;
+        --glass-btn-radius-sec: 24px;
+        --glass-btn-backdrop: blur(20px) saturate(180%);
+        --glass-btn-backdrop-active: blur(16px) saturate(160%);
+        --glass-btn-hover-transform: scale(1.02) brightness(1.1);
+        --glass-btn-active-transform: scale(0.97);
+
+        --glass-card-bg: rgba(255, 255, 255, 0.08);
+        --glass-card-border: 1px solid rgba(255, 255, 255, 0.18);
+        --glass-card-radius: 24px;
+        --glass-card-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+        --glass-card-backdrop: blur(24px) saturate(160%);
+        --glass-card-inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        --glass-card-noise: 0.04;
+    }
+
+    /* Slightly more opaque in light mode so the glass is still visible */
+    .theme-liquid-glass:not(.dark) {
+        --glass-btn-bg: rgba(255, 255, 255, 0.35);
+        --glass-btn-bg-hover: rgba(255, 255, 255, 0.45);
+        --glass-btn-bg-active: rgba(255, 255, 255, 0.25);
+        --glass-card-bg: rgba(255, 255, 255, 0.22);
+    }
+}
+
+@layer components {
+    /* ── Glass Button Base ── */
+    .glass-btn {
+        background: var(--glass-btn-bg);
+        border: var(--glass-btn-border);
+        border-radius: var(--glass-btn-radius);
+        box-shadow: var(--glass-btn-shadow);
+        backdrop-filter: var(--glass-btn-backdrop);
+        -webkit-backdrop-filter: var(--glass-btn-backdrop);
+        text-shadow: var(--glass-btn-text-shadow);
+        transition:
+            all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+        transform: none;
+    }
+
+    .glass-btn:hover {
+        background: var(--glass-btn-bg-hover);
+        border: var(--glass-btn-border-hover);
+        box-shadow: var(--glass-btn-shadow-hover);
+        transform: var(--glass-btn-hover-transform);
+    }
+
+    .glass-btn:active {
+        background: var(--glass-btn-bg-active);
+        box-shadow: var(--glass-btn-shadow-active);
+        transform: var(--glass-btn-active-transform);
+        backdrop-filter: var(--glass-btn-backdrop-active);
+        -webkit-backdrop-filter: var(--glass-btn-backdrop-active);
+    }
+
+    .glass-btn-secondary {
+        border-radius: var(--glass-btn-radius-sec);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .glass-btn,
+        .glass-btn:hover,
+        .glass-btn:active {
+            transition: none;
+            transform: none;
+        }
+    }
+
+    /* Browsers without backdrop-filter support (Firefox <103, old Safari) */
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+        .glass-btn {
+            background: rgba(25, 27, 31, 0.95) !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+    }
+
+    /* ── Glass Card ── */
+    .glass-card {
+        position: relative;
+        overflow: hidden;
+        background: var(--glass-card-bg);
+        border: var(--glass-card-border);
+        border-radius: var(--glass-card-radius);
+        box-shadow:
+            var(--glass-card-shadow),
+            var(--glass-card-inner-highlight);
+        backdrop-filter: var(--glass-card-backdrop);
+        -webkit-backdrop-filter: var(--glass-card-backdrop);
+        transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .glass-card::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        background-repeat: repeat;
+        background-size: 300px 300px;
+        mix-blend-mode: overlay;
+        opacity: var(--glass-card-noise);
+        border-radius: inherit;
+        z-index: 0;
+    }
+
+    .glass-card > * {
+        position: relative;
+        z-index: 1;
+    }
+
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+        .glass-card {
+            background: rgba(20, 22, 26, 0.95) !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+    }
+}
+
+    /* EventCard – uses glass props when theme is active, existing values otherwise */
+    .event-card-glass {
+        background: #000000;
+        border: 1px solid #292d30;
+        border-radius: 16px;
+        box-shadow: none;
+    }
+
+    .theme-liquid-glass .event-card-glass {
+        background: var(--glass-card-bg);
+        border: var(--glass-card-border);
+        border-radius: var(--glass-card-radius, 24px);
+        box-shadow: var(--glass-card-shadow), var(--glass-card-inner-highlight);
+    }
+
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+        .theme-liquid-glass .event-card-glass {
+            background: rgba(20, 22, 26, 0.95) !important;
+        }
+    }
+
+/* ── End Liquid Glass Theme ──────────────────────────────────────────── */
+
 /* Nexus Events design system: dark SaaS product identity with a white fallback */
 
 @layer base {

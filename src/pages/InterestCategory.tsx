@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { getStoragePublicUrl } from "@/utils/supabaseUrl";
 import { useToast } from "@/components/ui/use-toast";
+import ShaderGradientStationary from '@/components/ShaderGradientStationary'
 import { ArrowLeft, Calendar, MapPin, Monitor, Palette, Briefcase, GraduationCap, Music, Baby, Utensils, Gamepad2, Sparkles, Users, Trophy, Cpu, Plane, Search } from "lucide-react";
 import { User as UserType } from "@supabase/supabase-js";
 import { useHaptics } from '@/hooks/useHaptics';
@@ -237,6 +238,7 @@ const InterestCategory = () => {
 
   return (
     <div className="min-h-screen w-full bg-white dark:bg-black relative">
+      <ShaderGradientStationary opacity={0.3} />
       {/* Morning Haze */}
       <div
         className="fixed inset-0 z-0 dark:hidden"

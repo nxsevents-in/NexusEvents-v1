@@ -63,7 +63,7 @@ export const Features = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
           {features.map((feature, index) => (
-            <Card key={index} className="p-6 border-0 shadow-lg hover:shadow-xl transition-shadow">
+            <Card key={index} glass className="p-6">
               <div className={`w-12 h-12 rounded-lg bg-gradient-to-r ${feature.gradient} flex items-center justify-center mb-4`}>
                 <feature.icon className="w-6 h-6 text-white" />
               </div>

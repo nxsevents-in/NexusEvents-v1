@@ -54,7 +54,7 @@ export const Testimonials = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {testimonials.map((testimonial, index) => (
-            <Card key={index} className="p-6 border-0 shadow-lg hover:shadow-xl transition-shadow">
+            <Card key={index} glass className="p-6">
               <div className="flex items-center mb-4">
                 <img
                   src={testimonial.avatar}

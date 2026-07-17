@@ -71,6 +71,8 @@ import {
   Tag
 } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
+import TimelineManager from '@/components/TimelineManager';
+import WaitlistManager from '@/components/WaitlistManager';
 import { FileTypeIcon } from '@/icons/fileTypes';
 import { User as UserType } from "@supabase/supabase-js";
 import { QRCodeCanvas } from "qrcode.react";
@@ -108,7 +110,7 @@ import { cn } from '@/lib/utils';
 const EventManage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [user, setUser] = useState<UserType | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'attendees' | 'resources' | 'certificates' | 'payments' | 'feedback' | 'analytics'>(
+  const [activeTab, setActiveTab] = useState<'overview' | 'attendees' | 'resources' | 'certificates' | 'payments' | 'feedback' | 'analytics' | 'timeline' | 'waitlist'>(
     (searchParams.get('tab') as any) || 'overview'
   );
   const [paymentSubTab, setPaymentSubTab] = useState<'verification' | 'history'>(() => {
@@ -3266,6 +3268,38 @@ const EventManage = () => {
                     />
                   )}
                 </button>
+                <button
+                  onClick={() => { haptics.selection(); setActiveTab('timeline'); }}
+                  className={`py-2 px-1 font-medium text-sm whitespace-nowrap relative ${activeTab === 'timeline'
+                    ? 'text-blue-600 dark:text-blue-400'
+                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
+                    }`}
+                >
+                  Timeline
+                  {activeTab === 'timeline' && (
+                    <motion.div
+                      layoutId="navigationUnderline"
+                      className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500 dark:bg-blue-400"
+                      transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                    />
+                  )}
+                </button>
+                <button
+                  onClick={() => { haptics.selection(); setActiveTab('waitlist'); }}
+                  className={`py-2 px-1 font-medium text-sm whitespace-nowrap relative ${activeTab === 'waitlist'
+                    ? 'text-blue-600 dark:text-blue-400'
+                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
+                    }`}
+                >
+                  Waitlist
+                  {activeTab === 'waitlist' && (
+                    <motion.div
+                      layoutId="navigationUnderline"
+                      className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500 dark:bg-blue-400"
+                      transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                    />
+                  )}
+                </button>
               </nav>
             </div>
 
@@ -4949,6 +4983,21 @@ const EventManage = () => {
             {activeTab === 'analytics' && eventData && (
               <div className="space-y-6 sm:space-y-8">
                 <EventAnalytics eventId={eventData?.id ?? eventId!} />
+              </div>
+            )}
+
+            {activeTab === 'timeline' && (
+              <div className="space-y-6 sm:space-y-8">
+                <TimelineManager eventId={eventData?.id ?? eventId!} />
+              </div>
+            )}
+
+            {activeTab === 'waitlist' && (
+              <div className="space-y-6 sm:space-y-8">
+                <WaitlistManager
+                  eventId={eventData?.id ?? eventId!}
+                  capacity={eventData?.capacity ?? null}
+                />
               </div>
             )}
           </div>

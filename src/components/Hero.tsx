@@ -30,16 +30,10 @@ export const Hero = () => {
             </p>
             
             {/* CTA Button */}
-            <Button 
-              size="lg" 
-              className="bg-gray-900 dark:bg-gray-700 text-white hover:bg-gray-800 dark:hover:bg-gray-600 font-medium text-base px-8 py-6 rounded-full shadow-none ring-0 outline-none" 
-              style={{
-                boxShadow: 'none',
-                outline: 'none',
-                border: 'none',
-                filter: 'none',
-                textShadow: 'none'
-              }}
+            <Button
+              variant="liquidGlass"
+              size="lg"
+              className="font-medium text-base px-8 py-6"
               onClick={() => navigate("/create-event")}
             >
               Create Your First Event

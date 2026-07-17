@@ -296,12 +296,12 @@ export const Header = () => {
                 (user ? (
                   <>
                     <Button
-                      variant="ghost"
+                      variant="liquidGlassSecondary"
                       onClick={() => {
                         haptics.medium();
                         navigate("/create-event");
                       }}
-                      className="text-xs text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 h-8 px-3"
+                      className="text-xs h-8 px-3"
                     >
                       Create Event
                     </Button>
@@ -472,15 +472,13 @@ export const Header = () => {
                     </div>
                   </>
                 ) : (
-                  <div className="bg-gray-100 dark:bg-gray-800 rounded-xl p-0.5 hover:bg-black dark:hover:bg-white transition-all duration-200 hover:rounded-sm">
                     <Button
-                      variant="ghost"
+                      variant="liquidGlassSecondary"
                       onClick={() => navigate("/auth")}
-                      className="bg-transparent hover:bg-transparent text-gray-700 dark:text-gray-300 hover:text-white dark:hover:text-black text-xs h-6 px-3 rounded-lg transition-colors"
+                      className="text-xs h-6 px-3"
                     >
                       Sign In
                     </Button>
-                  </div>
                 ))}
             </div>
 

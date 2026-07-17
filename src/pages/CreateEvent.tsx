@@ -42,6 +42,10 @@ const CreateEvent = () => {
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
 
+  // Nexus context: when creating an event under a Nexus, its id arrives as ?nexus_id=<uuid>.
+  // When present, the event inherits gates from the Nexus, so the per-event visibility gate UI is hidden.
+  const nexusId = searchParams.get("nexus_id");
+
   // Edit mode state
   const [isEditMode, setIsEditMode] = useState(false);
   const [eventId, setEventId] = useState<string | null>(null);
@@ -1102,6 +1106,8 @@ Generate an inviting, two-paragraph description with optional rich text formatti
           .insert({
             ...eventData,
             creator_id: user?.id,
+            // Persist Nexus context when creating under a Nexus (?nexus_id=<uuid>).
+            ...(nexusId ? { nexus_id: nexusId } : {}),
           })
           .select('id')
           .single();
@@ -1880,7 +1886,13 @@ Generate an inviting, two-paragraph description with optional rich text formatti
               </AccordionTrigger>
               <AccordionContent className="px-3 lg:px-4 pb-4">
                 <div className="space-y-6">
-                {/* Visibility */}
+                {/* Visibility — hidden under a Nexus: gates (audience / restricted email) are inherited from the Nexus */}
+                {nexusId ? (
+                  <div className="space-y-1">
+                    <span className="font-semibold text-gray-900 dark:text-gray-100 text-sm lg:text-base">Event Visibility</span>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">This event is created under a Nexus and inherits its audience &amp; access gates.</p>
+                  </div>
+                ) : (
                 <div className="space-y-3">
                   <span className="font-semibold text-gray-900 dark:text-gray-100 text-sm lg:text-base">Event Visibility</span>
                   <Select value={isPublic ? "public" : "private"} onValueChange={(value) => setIsPublic(value === "public")}>
@@ -1900,6 +1912,7 @@ Generate an inviting, two-paragraph description with optional rich text formatti
                       </div>
                     )}
                   </div>
+                )}
 
                 {/* Event Options */}
                 <div className="space-y-3 lg:space-y-4">

@@ -18,6 +18,9 @@ const CertificateConfig = lazy(() => import('@/pages/CertificateConfig'));
 const EventCertificateView = lazy(() => import('@/pages/EventCertificateView'));
 const EventAttendeesSpreadsheet = lazy(() => import('./pages/EventAttendeesSpreadsheet'));
 const MyEvents = lazy(() => import('./pages/MyEvents'));
+const CreateNexus = lazy(() => import('./pages/CreateNexus'));
+const NexusPage = lazy(() => import('./pages/NexusPage'));
+const NexusManage = lazy(() => import('./pages/NexusManage'));
 const Settings = lazy(() => import('./pages/Settings'));
 const UserInterestsPage = lazy(() => import('./pages/UserInterestsPage'));
 const InterestCategory = lazy(() => import('./pages/InterestCategory'));
@@ -113,6 +116,11 @@ function App() {
               <Route path="/event/:eventId/certificate/:attendeeId?" element={<EventCertificateView />} />
               <Route path="/event/:eventId/attendees/spreadsheet" element={<ProtectedRoute><EventAttendeesSpreadsheet /></ProtectedRoute>} />
               <Route path="/my-events" element={<ProtectedRoute><MyEvents /></ProtectedRoute>} />
+
+              {/* Nexus Routes */}
+              <Route path="/nexus/create" element={<ProtectedRoute><CreateNexus /></ProtectedRoute>} />
+              <Route path="/nexus/:slug" element={<NexusPage />} />
+              <Route path="/nexus/:slug/manage" element={<ProtectedRoute><NexusManage /></ProtectedRoute>} />
               <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
               <Route path="/interests" element={<ProtectedRoute><UserInterestsPage /></ProtectedRoute>} />
               <Route path="/category/:category" element={<InterestCategory />} />
