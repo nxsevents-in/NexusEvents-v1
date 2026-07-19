@@ -93,13 +93,19 @@
   background: var(--glass-fill-raised);
 }
 
-/* Navbar: full-width, sticky chrome. Fully transparent fill and no borders or
-   specular edge — just the backdrop blur over the ambient background. */
+/* Navbar: full-width, sticky chrome. More transparent glass-like fill. */
 .glass-nav {
-  background: transparent;
-  border: none;
+  background: rgba(255, 255, 255, 0.15) !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04) !important;
   border-radius: 0;
-  box-shadow: none;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02) !important;
+}
+.dark .glass-nav {
+  background: rgba(0, 0, 0, 0.15) !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1) !important;
 }
 /* No specular highlight line on the navbar. */
 .glass-nav::before {
@@ -109,7 +115,6 @@
 /* Specular top edge — the 1px top-lit inner border that sells the glass. */
 .glass::before,
 .glass-raised::before,
-.glass-nav::before,
 .glass-modal::before {
   content: "";
   position: absolute;

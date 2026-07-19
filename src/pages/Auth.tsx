@@ -51,6 +51,10 @@ const BrandPanel = () => {
       animate={{ opacity: 1 }}
       transition={{ duration: 0.8, ease: [0.23, 1, 0.32, 1], delay: 0.25 }}
       className="relative hidden overflow-hidden lg:block"
+      style={{
+        WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 35%)",
+        maskImage: "linear-gradient(to right, transparent 0%, black 35%)",
+      }}
     >
       {/* Carousel images — crossfade */}
       {authCarouselImages.map((src, i) => (
@@ -69,12 +73,6 @@ const BrandPanel = () => {
       {/* Film grain overlay */}
       <div className="nexus-auth-grain absolute inset-0" aria-hidden="true" />
 
-      {/* Left-edge fade — blends into the dark form panel */}
-      <div
-        className="absolute inset-y-0 left-0 z-10 w-[38%] bg-[linear-gradient(to_right,rgba(0,0,0,1)_0%,transparent_100%)]"
-        aria-hidden="true"
-      />
-
       {/* Bottom scrim for logo legibility */}
       <div
         className="absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.7)_0%,rgba(0,0,0,0.18)_32%,transparent_56%)]"
@@ -86,10 +84,10 @@ const BrandPanel = () => {
         <img
           src="/assets/images/branding/logo.svg"
           alt="Nexus Events"
-          className="h-8 w-8 brightness-0 invert"
+          className="h-[22px] w-[22px] brightness-0 invert"
           draggable={false}
         />
-        <span className="font-gilroy text-xl font-extrabold tracking-[-0.02em] text-white">
+        <span className="font-sans font-extrabold text-[20px] tracking-[0.08em] text-white leading-none">
           NEXUS
         </span>
       </div>
@@ -98,8 +96,8 @@ const BrandPanel = () => {
 };
 
 const inputFieldClass = (hasError?: boolean) =>
-  `h-11 w-full rounded-md border bg-white/[0.03] text-sm text-white placeholder:text-white/35 ${authLinkMotion} ${
-    hasError ? "border-[var(--color-alarm-red)]/50" : "border-white/12"
+  `h-11 w-full rounded-[12px] border bg-white/[0.08] text-sm text-white placeholder:text-white/35 backdrop-blur-[12px] shadow-sm ${authLinkMotion} ${
+    hasError ? "border-[var(--color-alarm-red)]/50" : "border-white/14"
   }`;
 
 const Auth = () => {
@@ -704,7 +702,7 @@ const Auth = () => {
     return (
       <>
         <AnnouncementBar config={config} page="auth" />
-        <div className="min-h-screen w-full bg-black lg:grid lg:grid-cols-2">
+        <div className="dark min-h-screen w-full ambient-bg lg:grid lg:grid-cols-2">
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -732,7 +730,7 @@ const Auth = () => {
     return (
       <>
         <AnnouncementBar config={config} page="auth" />
-        <div className="min-h-screen w-full bg-black lg:grid lg:grid-cols-2">
+        <div className="dark min-h-screen w-full ambient-bg lg:grid lg:grid-cols-2">
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -783,12 +781,12 @@ const Auth = () => {
   return (
     <>
       <AnnouncementBar config={config} page="auth" />
-      <div className="min-h-screen w-full bg-black lg:grid lg:grid-cols-2">
+      <div className="dark min-h-screen w-full ambient-bg lg:grid lg:grid-cols-2">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: [0.23, 1, 0.32, 1] }}
-          className="relative flex min-h-screen flex-col justify-center px-6 py-20 sm:px-10 lg:px-14 xl:px-20"
+          className="relative flex min-h-screen flex-col justify-between px-6 py-12 sm:px-10 lg:px-14 xl:px-20"
         >
           {/* Back Button - return to redirectTo (e.g. event page) when present, otherwise landing */}
           <button
@@ -805,14 +803,7 @@ const Auth = () => {
             <span>Back</span>
           </button>
 
-          <div className="mx-auto w-full max-w-sm">
-            {/* Mobile-only brand mark */}
-            <img
-              src="/assets/images/branding/logo.svg"
-              alt="Nexus Events"
-              className="mb-8 h-9 w-9 lg:hidden"
-              draggable={false}
-            />
+          <div className="mx-auto w-full max-w-sm my-auto">
 
             {/* Reset Email Sent State */}
             {resetEmailSent && (
@@ -839,7 +830,7 @@ const Auth = () => {
             )}
 
             {/* Header */}
-            <div className="mb-8">
+            <div className="mb-8 text-center">
               <h1 className="font-gilroy text-2xl font-bold text-white sm:text-[1.75rem]">
                 {authMode === "forgot-password"
                   ? "Forgot Password"
@@ -847,7 +838,7 @@ const Auth = () => {
                     ? "Create Account"
                     : "Sign In"}
               </h1>
-              <p className="mt-2 text-sm text-[var(--color-ash-gray)]">
+              <p className="mt-1 text-sm text-[var(--color-ash-gray)]">
                 {authMode === "forgot-password"
                   ? "Enter your email to receive a password reset link"
                   : isSignUp
@@ -860,7 +851,7 @@ const Auth = () => {
             {authMode !== "reset-password" && (
               <div className="mb-4">
                 <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ash-gray)]" />
+                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ash-gray)] z-10" />
                   <Input
                     type="email"
                     placeholder="you@email.com"
@@ -922,7 +913,7 @@ const Auth = () => {
               <div className="mb-4 grid grid-cols-2 gap-3">
                 <div>
                   <div className="relative">
-                    <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ash-gray)]" />
+                    <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ash-gray)] z-10" />
                     <Input
                       type="text"
                       placeholder="First name"
@@ -939,7 +930,7 @@ const Auth = () => {
                 </div>
                 <div>
                   <div className="relative">
-                    <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ash-gray)]" />
+                    <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ash-gray)] z-10" />
                     <Input
                       type="text"
                       placeholder="Last name"
@@ -960,7 +951,7 @@ const Auth = () => {
             {/* Password input - only show for password mode */}
             {authMode === "password" && (
               <div className="mb-2 relative">
-                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ash-gray)]" />
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ash-gray)] z-10" />
                 <Input
                   type={showPassword ? "text" : "password"}
                   placeholder="Password"
@@ -986,7 +977,7 @@ const Auth = () => {
                     haptics.tap();
                     setShowPassword(!showPassword);
                   }}
-                  className={`${authLinkMotion} absolute right-3 top-1/2 -translate-y-1/2 transform text-[var(--color-ash-gray)] hover:text-white`}
+                  className={`${authLinkMotion} absolute right-3 top-1/2 -translate-y-1/2 transform text-[var(--color-ash-gray)] hover:text-white z-10`}
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" />
@@ -1120,7 +1111,7 @@ const Auth = () => {
             {authMode === "reset-password" && (
               <div className="space-y-4">
                 <div className="relative">
-                  <Key className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ash-gray)]" />
+                  <Key className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ash-gray)] z-10" />
                   <Input
                     type="text"
                     placeholder="Enter Verification Code"
@@ -1131,7 +1122,7 @@ const Auth = () => {
                 </div>
 
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ash-gray)]" />
+                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ash-gray)] z-10" />
                   <Input
                     type={showNewPassword ? "text" : "password"}
                     placeholder="New Password"
@@ -1157,7 +1148,7 @@ const Auth = () => {
                       haptics.tap();
                       setShowNewPassword(!showNewPassword);
                     }}
-                    className={`${authLinkMotion} absolute right-3 top-1/2 -translate-y-1/2 transform text-[var(--color-ash-gray)] hover:text-white`}
+                    className={`${authLinkMotion} absolute right-3 top-1/2 -translate-y-1/2 transform text-[var(--color-ash-gray)] hover:text-white z-10`}
                   >
                     {showNewPassword ? (
                       <EyeOff className="w-4 h-4" />
@@ -1228,7 +1219,7 @@ const Auth = () => {
                 )}
 
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ash-gray)]" />
+                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ash-gray)] z-10" />
                   <Input
                     type={showConfirmPassword ? "text" : "password"}
                     placeholder="Confirm New Password"
@@ -1242,7 +1233,7 @@ const Auth = () => {
                       haptics.tap();
                       setShowConfirmPassword(!showConfirmPassword);
                     }}
-                    className={`${authLinkMotion} absolute right-3 top-1/2 -translate-y-1/2 transform text-[var(--color-ash-gray)] hover:text-white`}
+                    className={`${authLinkMotion} absolute right-3 top-1/2 -translate-y-1/2 transform text-[var(--color-ash-gray)] hover:text-white z-10`}
                   >
                     {showConfirmPassword ? (
                       <EyeOff className="w-4 h-4" />
@@ -1298,6 +1289,8 @@ const Auth = () => {
                 </div>
               </div>
             )}
+
+
 
             {/* Continue button (hidden for reset-password mode as it has its own button) */}
             {authMode !== "reset-password" && (
@@ -1380,6 +1373,29 @@ const Auth = () => {
                 </Button>
               </>
             )}
+          </div>
+
+          {/* Terms and Privacy Policy Links */}
+          <div className="text-center text-[11px] text-[var(--color-ash-gray)] leading-relaxed select-none mt-auto pt-6">
+            By continuing, you agree to our{" "}
+            <a
+              href="/terms"
+              target="_blank"
+              rel="noreferrer"
+              className="text-white hover:underline transition-colors font-medium"
+            >
+              Terms
+            </a>{" "}
+            and{" "}
+            <a
+              href="/privacy"
+              target="_blank"
+              rel="noreferrer"
+              className="text-white hover:underline transition-colors font-medium"
+            >
+              Privacy
+            </a>
+            .
           </div>
         </motion.div>
         <BrandPanel />

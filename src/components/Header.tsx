@@ -75,6 +75,7 @@ export const Header = () => {
   const { unreadCount } = useNotificationsContext();
   const haptics = useHaptics();
   const location = useLocation();
+  const isLanding = location.pathname === "/";
 
   // Automatically close all menus when navigating
   useEffect(() => {
@@ -224,10 +225,16 @@ export const Header = () => {
                 <img
                   src="/assets/images/branding/logo.svg"
                   alt="Nexus Events"
-                  className="h-[18px] w-[18px] cursor-pointer transition-all duration-300 opacity-70 group-hover:opacity-100"
+                  className={`h-[18px] w-[18px] cursor-pointer transition-all duration-300 opacity-70 group-hover:opacity-100 ${
+                    isLanding ? "brightness-0 invert" : "brightness-0 dark:invert"
+                  }`}
                   draggable={false}
                 />
-                <span className="text-xs font-semibold tracking-[0.12em] text-gray-700 dark:text-gray-200">
+                <span
+                  className={`text-xs font-semibold tracking-[0.12em] ${
+                    isLanding ? "text-white" : "text-black dark:text-white"
+                  }`}
+                >
                   NEXUS
                 </span>
               </Link>
@@ -282,7 +289,11 @@ export const Header = () => {
               <Link
                 to="/explore"
                 onClick={() => haptics.tap()}
-                className="text-xs text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 hover:scale-105 flex items-center"
+                className={`text-xs transition-all duration-200 hover:scale-105 flex items-center ${
+                  isLanding
+                    ? "text-gray-300 hover:text-white"
+                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+                }`}
                 draggable={false}
               >
                 Explore Events
@@ -301,7 +312,7 @@ export const Header = () => {
                         haptics.medium();
                         navigate("/create-event");
                       }}
-                      className="text-xs h-8 px-3"
+                      className={`text-xs h-8 px-3 ${isLanding ? "!text-white" : ""}`}
                     >
                       Create Event
                     </Button>
@@ -315,7 +326,11 @@ export const Header = () => {
                               haptics.tap();
                               setIsNotificationOpen(!isNotificationOpen);
                             }}
-                            className="relative p-1.5 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+                            className={`relative p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors ${
+                              isLanding 
+                                ? "text-gray-300 hover:text-white" 
+                                : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+                            }`}
                             aria-label="Notifications"
                           >
                             {unreadCount > 0 ? (
@@ -341,7 +356,11 @@ export const Header = () => {
                           haptics.tap();
                           setIsProfileOpen(!isProfileOpen);
                         }}
-                        className="flex items-center text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors"
+                        className={`flex items-center transition-colors ${
+                          isLanding 
+                            ? "text-gray-300 hover:text-white" 
+                            : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+                        }`}
                       >
                         <ProfileImage
                           avatarUrl={profileData?.avatar_url}
@@ -475,7 +494,7 @@ export const Header = () => {
                     <Button
                       variant="liquidGlassSecondary"
                       onClick={() => navigate("/auth")}
-                      className="text-xs h-6 px-3"
+                      className={`text-xs h-6 px-3 ${isLanding ? "!text-white" : ""}`}
                     >
                       Sign In
                     </Button>
@@ -513,21 +532,33 @@ export const Header = () => {
                   </Tooltip>
                 </div>
               )}
-
-              {/* Mobile Menu Button */}
-              <button
-                type="button"
-                className="p-2 -mr-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
-                aria-label={
-                  isMenuOpen ? "Close navigation menu" : "Open navigation menu"
-                }
-                onClick={() => {
-                  haptics.tap();
-                  setIsMenuOpen(!isMenuOpen);
-                }}
-              >
-                {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
-              </button>
+              {/* Mobile Menu Button or Sign In Button */}
+              {!isLoadingAuth && !user ? (
+                <Button
+                  variant="liquidGlassSecondary"
+                  onClick={() => {
+                    haptics.tap();
+                    navigate("/auth");
+                  }}
+                  className={`text-xs h-6 px-3 ${isLanding ? "!text-white" : ""}`}
+                >
+                  Sign In
+                </Button>
+              ) : (
+                <button
+                  type="button"
+                  className="p-2 -mr-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+                  aria-label={
+                    isMenuOpen ? "Close navigation menu" : "Open navigation menu"
+                  }
+                  onClick={() => {
+                    haptics.tap();
+                    setIsMenuOpen(!isMenuOpen);
+                  }}
+                >
+                  {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -563,7 +594,7 @@ export const Header = () => {
                     <img
                       src="/assets/images/branding/logo.svg"
                       alt="Nexus Events"
-                      className="h-7 w-7 transition-all duration-300 opacity-70 group-hover:opacity-100"
+                      className="h-7 w-7 transition-all duration-300 opacity-70 group-hover:opacity-100 brightness-0 dark:invert"
                       draggable={false}
                     />
                     <span className="text-sm font-semibold tracking-[0.1em] text-gray-900 dark:text-gray-100">
