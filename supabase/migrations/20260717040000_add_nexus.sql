@@ -165,16 +165,28 @@ CREATE POLICY "Staff can add members" ON public.nexus_members
     );
 
 -- A user may insert their own 'member' row when self-joining a free Nexus.
+-- If the Nexus declares an email-domain gate, the joiner's JWT email must match
+-- one of the allowed domains (exact match, or a subdomain of an allowed domain
+-- so `vit.edu` also admits `student@chennai.vit.edu`). An empty gate is open.
+-- Staff invites go through the "Staff can add members" policy and bypass this.
 DROP POLICY IF EXISTS "Users can self-join a free nexus" ON public.nexus_members;
 CREATE POLICY "Users can self-join a free nexus" ON public.nexus_members
     FOR INSERT TO authenticated WITH CHECK (
         auth.uid() = user_id
         AND role = 'member'
         AND EXISTS (
-            SELECT 1 FROM public.nexuses
-            WHERE id = nexus_id
-              AND status = 'active'
-              AND membership_type = 'free'
+            SELECT 1 FROM public.nexuses n
+            WHERE n.id = nexus_id
+              AND n.status = 'active'
+              AND n.membership_type = 'free'
+              AND (
+                cardinality(n.gate_email_domains) = 0
+                OR EXISTS (
+                    SELECT 1 FROM unnest(n.gate_email_domains) AS d
+                    WHERE lower(split_part(auth.jwt() ->> 'email', '@', 2)) = d
+                       OR lower(split_part(auth.jwt() ->> 'email', '@', 2)) LIKE '%.' || d
+                )
+              )
         )
     );
 

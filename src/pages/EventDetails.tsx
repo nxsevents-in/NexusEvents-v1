@@ -101,6 +101,7 @@ import remarkGfm from "remark-gfm";
 import { TypewriterMarkdown } from "@/components/TypewriterMarkdown";
 import EventTimeline from "@/components/EventTimeline";
 import WaitlistPanel from "@/components/WaitlistPanel";
+import StepRegistration from "@/components/StepRegistration";
 import { promoteFromWaitlist } from "@/utils/waitlistRepository";
 import { copyToClipboard as copyAction } from '@/utils/clipboard';
 import { downloadAppleWalletPass } from '@/utils/appleWallet';
@@ -2395,7 +2396,7 @@ const EventDetails = () => {
         {/* Loading Content */}
         <div className="pt-safe lg:pt-safe-lg pb-6 lg:pb-8 relative z-10">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-8">
-            <div className="max-w-5xl mx-auto">
+            <div className="max-w-2xl mx-auto">
               <div className="space-y-6">
                 {/* Back Navigation Skeleton */}
                 <div className="flex items-center">
@@ -2407,10 +2408,10 @@ const EventDetails = () => {
                   <Skeleton className="h-10 w-3/4 bg-[#292d30]" />
                 </div>
 
-                {/* Two Column Layout Skeleton */}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
-                  {/* Left Column - Event Overview */}
-                  <div className="lg:col-span-1 space-y-6">
+                {/* Single Column Layout Skeleton */}
+                <div className="flex flex-col gap-6">
+                  {/* Event Overview */}
+                  <div className="space-y-6">
                     {/* Event Image Skeleton */}
                     <div className="w-full h-64 rounded-2xl overflow-hidden">
                       <Skeleton className="w-full h-full bg-[#292d30]" />
@@ -2658,7 +2659,7 @@ const EventDetails = () => {
   })();
 
   return (
-    <div className="min-h-screen bg-[#000000] overflow-x-hidden relative">
+    <div className="min-h-screen ambient-bg overflow-x-hidden relative">
       <motion.div
         animate={{
           paddingRight: isAISidebarOpen && !isMobile ? "min(500px, max(400px, 32vw))" : 0,
@@ -2671,7 +2672,7 @@ const EventDetails = () => {
         {/* Main Content */}
         <div className="pt-safe lg:pt-safe-lg pb-6 lg:pb-8">
           <div className="max-w-7xl mx-auto px-4 lg:px-6 xl:px-6">
-            <div className="max-w-4xl mx-auto">
+            <div className="max-w-2xl mx-auto">
               {/* Back Button */}
               <div className="mb-4">
                 <button
@@ -2683,29 +2684,47 @@ const EventDetails = () => {
                 </button>
               </div>
 
-              {/* Event Title - Moved to top for prominence */}
-              <div className="mb-6">
-                <h1 className="text-3xl lg:text-4xl font-bold text-[#ffffff] mb-2">{eventData.title}</h1>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Left Column - Event Status and Host Info */}
-                <div className="lg:col-span-1 space-y-6">
-                  {/* Event Image or Guest List Card */}
-                  {eventData.image_url ? (
-                    <div className="rounded-lg overflow-hidden shadow-sm aspect-video w-full">
-                      <img
-                        src={eventData.image_url.startsWith('http')
-                          ? eventData.image_url
-                          : getStoragePublicUrl('event-images', eventData.image_url)}
-                        alt={eventData.title}
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                      />
+              {/* Event hero: the image is the substrate; the title sits over it
+                  in a glass card that samples and blooms its colors (Liquid Glass). */}
+              {eventData.image_url ? (
+                <div className="relative rounded-3xl overflow-hidden mb-6 shadow-2xl">
+                  <img
+                    src={eventData.image_url.startsWith('http')
+                      ? eventData.image_url
+                      : getStoragePublicUrl('event-images', eventData.image_url)}
+                    alt={eventData.title}
+                    className="w-full h-[260px] lg:h-[380px] object-cover"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent pointer-events-none" />
+                  <div className="absolute inset-x-0 bottom-0 p-4 lg:p-6">
+                    <div className="glass rounded-2xl px-5 py-4 lg:px-6 lg:py-5">
+                      <h1 className="text-3xl lg:text-4xl font-bold text-white tracking-tight text-balance">{eventData.title}</h1>
+                      <div className="flex flex-wrap gap-2 mt-3">
+                        <span className="inline-flex items-center gap-1.5 text-[13px] text-white/85 bg-white/10 border border-white/15 rounded-full px-3 py-1.5">
+                          <Calendar className="w-3.5 h-3.5" />
+                          {new Date(eventData.start_date).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-[13px] text-white/85 bg-white/10 border border-white/15 rounded-full px-3 py-1.5">
+                          <MapPin className="w-3.5 h-3.5" />
+                          {cityState}
+                        </span>
+                      </div>
                     </div>
-                  ) : isRSVPed ? (
+                  </div>
+                </div>
+              ) : (
+                <div className="mb-6">
+                  <h1 className="text-3xl lg:text-4xl font-bold text-[#ffffff] mb-2">{eventData.title}</h1>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-6">
+                {/* Event Status and Host Info (facts-first: this sits below the
+                    event details via flex order) */}
+                <div className="space-y-6 order-2">
+                  {/* Guest List Card (the event image now leads the page as a hero) */}
+                  {isRSVPed ? (
                     <div className="bg-green-400 dark:bg-green-600 rounded-lg p-6 shadow-sm">
                       <div className="text-center">
                         <h2 className="text-2xl font-bold text-white mb-2">YOU'RE ON THE GUEST-LIST*</h2>
@@ -2729,7 +2748,7 @@ const EventDetails = () => {
                         (eventData as any).user_id === user.id ||
                         allHosts.some((host) => host?.user_id && host.user_id === user.id))
                     ) && (
-                        <div className="bg-[#000000] rounded-lg p-3 space-y-2">
+                        <div className="glass p-3 space-y-2">
                           <div className="flex items-center justify-between">
                             <div className="text-xs text-[#f0f0f0]">
                               <div>You have manage</div>
@@ -2767,7 +2786,7 @@ const EventDetails = () => {
 
                     {/* Resources — only show if files actually exist (allows logged-out users to see the section if resources are available) */}
                     {(resourceFiles.length > 0) && !isLoadingResources && (
-                      <div className="flex items-center justify-between rounded-lg border border-[#292d30] bg-white bg-[#000000] px-3 py-2">
+                      <div className="flex items-center justify-between glass px-3 py-2">
                         <h3 className="text-sm font-medium text-[#ffffff]">
                           Resources
                         </h3>
@@ -2795,7 +2814,7 @@ const EventDetails = () => {
                   {/* Date and Time - Mobile only */}
                   {dateInfo && (
                     <div className="lg:hidden flex items-start gap-4">
-                      <div className="border border-[#292d30] rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-[#000000]">
+                      <div className="glass p-3 text-center min-w-[60px] flex-shrink-0">
                         <div className="text-sm font-semibold text-[#a1a4a5]">{dateInfo.month}</div>
                         <div className="text-xl font-bold text-[#ffffff]">{dateInfo.day}</div>
                       </div>
@@ -2828,7 +2847,7 @@ const EventDetails = () => {
 
                   {/* Location/Meeting Link - Mobile only */}
                   <div className="lg:hidden flex items-start gap-4">
-                    <div className="border border-[#292d30] rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-[#000000]">
+                    <div className="glass p-3 text-center min-w-[60px] flex-shrink-0">
                       {eventData.is_hybrid ? (
                         <div className="flex flex-col items-center gap-1">
                           <MapPin className="w-4 h-4 text-[#a1a4a5]" />
@@ -2875,7 +2894,7 @@ const EventDetails = () => {
                   {/* Price - Mobile only */}
                   {eventData.ticket_price && Number(eventData.ticket_price) > 0 ? (
                     <div className="lg:hidden flex items-start gap-4">
-                      <div className="border border-[#292d30] rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-[#000000]">
+                      <div className="glass p-3 text-center min-w-[60px] flex-shrink-0">
                         <IndianRupee className="w-6 h-6 text-[#a1a4a5] mx-auto" />
                       </div>
                       <div>
@@ -2889,7 +2908,7 @@ const EventDetails = () => {
                     </div>
                   ) : (
                     <div className="lg:hidden flex items-start gap-4">
-                      <div className="border border-[#292d30] rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-[#000000]">
+                      <div className="glass p-3 text-center min-w-[60px] flex-shrink-0">
                         <IndianRupee className="w-6 h-6 text-[#ffffff] mx-auto" />
                       </div>
                       <div>
@@ -2903,105 +2922,8 @@ const EventDetails = () => {
                     </div>
                   )}
 
-                  {/* Hosted By */}
-                  <div>
-                    <h3 className="text-sm font-medium text-[#a1a4a5] mb-2">Hosted By</h3>
-                    {allHosts.length > 0 ? (
-                      <div className="space-y-2">
-                        {allHosts.map((host, index) => (
-                          <div key={host.id} className="flex items-center gap-2">
-                            <ProfileImage
-                              avatarUrl={host.profile?.avatar_url}
-                              fullName={host.profile?.full_name}
-                              email={host.profile?.email}
-                              size="sm"
-                            />
-                            <span className="text-[#ffffff]">
-                              {host.profile?.full_name || 'Event Host'}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        <ProfileImage
-                          avatarUrl={hostData?.avatar_url}
-                          fullName={hostData?.full_name}
-                          email={hostData?.email}
-                          size="sm"
-                        />
-                        <span className="font-medium text-[#ffffff]">
-                          {hostData?.full_name || 'Event Host'}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Attendees */}
-                  <div
-                    className="cursor-pointer rounded-lg -mx-1 px-1 py-1 transition-colors"
-                    onClick={() => { triggerHapticFeedback(); setShowAttendeesDrawer(true); }}
-                  >
-                    <h3 className="text-sm font-medium text-[#a1a4a5]">
-                      {attendees.length} Going
-                      {capacityInfo.hasCapacity && (
-                        <span className="text-[#a1a4a5] ml-1">
-                          • {capacityInfo.remainingSeats} spots left
-                        </span>
-                      )}
-                    </h3>
-
-                    {attendees.length > 0 ? (
-                      <>
-                        {/* Overlapping Avatars Row */}
-                        <div className="flex -space-x-2 mb-3 mt-3">
-                          {attendees.slice(0, 5).map((attendee, index) => (
-                            <div key={index} className="relative">
-                              <ProfileImage
-                                avatarUrl={attendee?.avatar_url}
-                                fullName={attendee?.full_name}
-                                email={attendee?.email}
-                                size="md"
-                                showBorder={true}
-                                borderColor="border-2 border-white"
-                              />
-                            </div>
-                          ))}
-                          {attendees.length > 5 && (
-                            <div className="relative w-8 h-8 rounded-full bg-[#0b0e14] border-2 border-white flex items-center justify-center">
-                              <span className="text-[11px] font-medium text-[#a1a4a5]">+{attendees.length - 5}</span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Names Text */}
-                        <div className="text-sm text-[#ffffff]">
-                          {attendees.length <= 3 ? (
-                            attendees.map((attendee, index) => (
-                              <span key={index}>
-                                {attendee?.full_name || 'Attendee'}
-                                {index < attendees.length - 1 ? ', ' : ''}
-                              </span>
-                            ))
-                          ) : (
-                            <>
-                              {attendees.slice(0, 2).map((attendee, index) => (
-                                <span key={index}>
-                                  {attendee?.full_name || 'Attendee'}
-                                  {index < 1 ? ', ' : ''}
-                                </span>
-                              ))}
-                              <span> and {attendees.length - 2} others</span>
-                            </>
-                          )}
-                        </div>
-
-
-                      </>
-                    ) : (
-                      <p className="text-sm text-[#a1a4a5]">No attendees yet</p>
-                    )}
-                  </div>
+                  {/* Hosted By + Who's Going now render as glass cards under
+                      the About Event section (Liquid Glass). */}
 
                   {/* Contact Host & Report Event */}
                   <div className="space-y-2 w-full sm:max-w-[640px] sm:mx-auto">
@@ -3037,12 +2959,12 @@ const EventDetails = () => {
                   </div>
                 </div>
 
-                {/* Right Column - Event Details */}
-                <div className="lg:col-span-2 space-y-1 lg:space-y-6">
+                {/* Event Details — rendered first (facts-first) via flex order */}
+                <div className="space-y-4 lg:space-y-6 order-1">
                   {/* Date and Time Details - Desktop only */}
                   {dateInfo && (
                     <div className="hidden lg:flex items-start gap-4 mb-6">
-                      <div className="border border-[#292d30] rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-[#000000]">
+                      <div className="glass p-3 text-center min-w-[60px] flex-shrink-0">
                         <div className="text-sm font-semibold text-[#a1a4a5]">{dateInfo.month}</div>
                         <div className="text-xl font-bold text-[#ffffff]">{dateInfo.day}</div>
                       </div>
@@ -3075,7 +2997,7 @@ const EventDetails = () => {
 
                   {/* Location/Meeting Link - Desktop only */}
                   <div className="hidden lg:flex items-start gap-4 mb-6">
-                    <div className="border border-[#292d30] rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-[#000000]">
+                    <div className="glass p-3 text-center min-w-[60px] flex-shrink-0">
                       {eventData.is_hybrid ? (
                         <div className="flex flex-col items-center gap-1">
                           <MapPin className="w-4 h-4 text-[#a1a4a5]" />
@@ -3122,7 +3044,7 @@ const EventDetails = () => {
                   {/* Price - Desktop only */}
                   {eventData.ticket_price && Number(eventData.ticket_price) > 0 ? (
                     <div className="hidden lg:flex items-start gap-4 mb-6">
-                      <div className="border border-[#292d30] rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-[#000000]">
+                      <div className="glass p-3 text-center min-w-[60px] flex-shrink-0">
                         <IndianRupee className="w-6 h-6 text-[#a1a4a5] mx-auto" />
                       </div>
                       <div>
@@ -3136,7 +3058,7 @@ const EventDetails = () => {
                     </div>
                   ) : (
                     <div className="hidden lg:flex items-start gap-4 mb-6">
-                      <div className="border border-[#292d30] rounded-lg p-3 text-center min-w-[60px] flex-shrink-0 bg-[#000000]">
+                      <div className="glass p-3 text-center min-w-[60px] flex-shrink-0">
                         <IndianRupee className="w-6 h-6 text-[#ffffff] mx-auto" />
                       </div>
                       <div>
@@ -3152,7 +3074,7 @@ const EventDetails = () => {
 
                   {/* Registration Section */}
                   {!isRSVPed && !isEventOver() ? (
-                    <div className="bg-[#000000] rounded-lg p-6 shadow-sm border border-[#292d30]">
+                    <div className="glass-raised p-6">
                       <div className="flex items-center justify-between mb-2">
                         <h3 className="text-sm font-medium text-[#a1a4a5]">Registration</h3>
                         {getTimeUntilEvent() ? (
@@ -3328,7 +3250,7 @@ const EventDetails = () => {
 
                                 if (isRestrictedMismatch) {
                                   return (
-                                    <div className="bg-[#000000] rounded-lg p-6 shadow-sm border border-[#292d30] text-center">
+                                    <div className="glass-raised p-6 text-center">
                                       <div className="flex flex-col items-center justify-center gap-2">
                                         <div className="flex items-center gap-1.5 bg-[#464a4d] text-[#f0f0f0] px-3 py-1.5 rounded-full text-xs font-semibold">
                                           <span>Restricted</span>
@@ -3361,42 +3283,21 @@ const EventDetails = () => {
                                       </button>
                                     </div>
 
-                                    {/* Inline registration steps */}
+                                    {/* Typeform-style step registration (one custom field per step,
+                                        review, then payment continues as the final step). */}
                                     {registrationStep === 'fields' && (
-                                      <div className="mt-4 space-y-3 border-t border-[#292d30] pt-4">
-                                        <p className="text-sm font-medium text-[#ffffff]">Additional Information</p>
-                                        {customFields.map(f => (
-                                          <div key={f.id}>
-                                            <label className="block text-xs text-[#a1a4a5] mb-1">
-                                              {f.field_title}{f.is_required ? ' *' : ''}
-                                            </label>
-                                            {f.field_type === 'select' ? (
-                                              <select
-                                                value={inlineFieldResponses[f.id] || ''}
-                                                onChange={e => setInlineFieldResponses(p => ({ ...p, [f.id]: e.target.value }))}
-                                                className="w-full bg-[#000000] border border-[#292d30] rounded-[6px] px-3 py-2 text-sm text-[#f0f0f0] focus:border-[#9281f7] outline-none"
-                                              >
-                                                <option value="">Select...</option>
-                                                {(f.field_options || []).map(o => (
-                                                  <option key={o} value={o}>{o}</option>
-                                                ))}
-                                              </select>
-                                            ) : (
-                                              <input
-                                                type={f.field_type === 'email' ? 'email' : f.field_type === 'phone' ? 'tel' : 'text'}
-                                                value={inlineFieldResponses[f.id] || ''}
-                                                onChange={e => setInlineFieldResponses(p => ({ ...p, [f.id]: e.target.value }))}
-                                                placeholder={`Enter ${f.field_title.toLowerCase()}`}
-                                                className="w-full bg-[#000000] border border-[#292d30] rounded-[6px] px-3 py-2 text-sm text-[#f0f0f0] placeholder:text-[#a1a4a5] focus:border-[#9281f7] outline-none"
-                                              />
-                                            )}
-                                          </div>
-                                        ))}
-                                        <div className="flex gap-2 pt-1">
-                                          <button onClick={handleCancelRegistration} className="px-3 py-2 text-xs text-[#a1a4a5] hover:text-[#f0f0f0]">Cancel</button>
-                                          <button onClick={handleInlineFieldsSubmit} className="ml-auto bg-[#3b9eff] hover:bg-[#3b9eff]/90 text-[#000000] px-4 py-2 rounded-[6px] text-sm font-semibold">Continue</button>
-                                        </div>
-                                      </div>
+                                      <StepRegistration
+                                        fields={customFields}
+                                        responses={inlineFieldResponses}
+                                        setResponses={setInlineFieldResponses}
+                                        onComplete={handleInlineFieldsSubmit}
+                                        onCancel={handleCancelRegistration}
+                                        submitLabel={
+                                          isPaidEvent && eventData?.ticket_price
+                                            ? `Continue — ₹${eventData.ticket_price}`
+                                            : 'Register free'
+                                        }
+                                      />
                                     )}
 
                                     {registrationStep === 'payment-choice' && (
@@ -3429,7 +3330,7 @@ const EventDetails = () => {
 
                                     {registrationStep === 'verifying' && (
                                       <div className="mt-4 border-t border-[#292d30] pt-4">
-                                        <div className="bg-[#0b0e14] border border-[#292d30] rounded-[6px] p-3">
+                                        <div className="glass p-3">
                                           <div className="flex items-center gap-2">
                                             <div className="w-2 h-2 bg-[#ffca16] rounded-full animate-pulse" />
                                             <span className="text-sm font-medium text-[#f0f0f0]">Payment Verification Pending</span>
@@ -3443,7 +3344,7 @@ const EventDetails = () => {
 
                                     {registrationStep === 'registered' && (
                                       <div className="mt-4 border-t border-[#292d30] pt-4">
-                                        <div className="bg-[#0b0e14] border border-[#292d30] rounded-[6px] p-3 text-center">
+                                        <div className="glass p-3 text-center">
                                           <div className="w-10 h-10 rounded-full bg-[#3ad389]/10 flex items-center justify-center mx-auto mb-2">
                                             <svg className="w-5 h-5 text-[#3ad389]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
                                           </div>
@@ -3470,7 +3371,7 @@ const EventDetails = () => {
                       {/* Debug info removed */}
                     </div>
                   ) : isEventOver() ? (
-                    <div className="bg-[#000000] rounded-lg p-6 shadow-sm border border-[#292d30] text-center">
+                    <div className="glass-raised p-6 text-center">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <div className="flex items-center gap-1.5 bg-[#464a4d] text-[#f0f0f0] px-3 py-1.5 rounded-full text-xs font-semibold">
                           <span>Event Ended</span>
@@ -3512,7 +3413,7 @@ const EventDetails = () => {
                       </div>
                     </div>
                   ) : (
-                    <div className="bg-[#000000] rounded-lg p-6 shadow-sm border border-[#292d30]">
+                    <div className="glass-raised p-6">
                       {/* Top Section - Confirmation */}
                       <div className="flex items-center gap-2 mb-4">
                         <ProfileImage
@@ -3533,7 +3434,7 @@ const EventDetails = () => {
                       {isPaidEvent && (
                         <div className="mb-4">
                           {!paymentStatus && (
-                            <div className="bg-[#0b0e14] border border-[#292d30] rounded-lg p-3">
+                            <div className="glass p-3">
                               <div className="flex items-center gap-2">
                                 <div className="w-2 h-2 bg-[#6e727a] rounded-full animate-pulse"></div>
                                 <span className="text-sm font-medium text-[#a1a4a5]">
@@ -3857,6 +3758,65 @@ const EventDetails = () => {
                     />
                   </div>
 
+                  {/* Hosted By / Who's Going — glass cards that bloom over the
+                      ambient background (Liquid Glass). */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
+                    <div className="glass rounded-2xl p-5 lg:p-6">
+                      <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#a1a4a5] mb-4">Hosted By</h4>
+                      <div className="flex items-center gap-3">
+                        <ProfileImage
+                          avatarUrl={allHosts[0]?.profile?.avatar_url ?? hostData?.avatar_url}
+                          fullName={allHosts[0]?.profile?.full_name ?? hostData?.full_name}
+                          email={allHosts[0]?.profile?.email ?? hostData?.email}
+                          size="md"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-lg font-semibold text-[#ffffff] truncate">
+                            {allHosts[0]?.profile?.full_name ?? hostData?.full_name ?? 'Event Host'}
+                          </div>
+                          <div className="text-sm text-[#a1a4a5]">
+                            {allHosts.length > 1 ? `${allHosts.length} organizers` : 'Organizers of this event'}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => { triggerHapticFeedback(); setShowAttendeesDrawer(true); }}
+                      className="glass glass-interactive rounded-2xl p-5 lg:p-6 text-left"
+                    >
+                      <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#a1a4a5] mb-4">Who's Going</h4>
+                      {attendees.length > 0 ? (
+                        <div className="flex items-center gap-3">
+                          <div className="flex -space-x-2">
+                            {attendees.slice(0, 5).map((a, i) => (
+                              <ProfileImage
+                                key={i}
+                                avatarUrl={a?.avatar_url}
+                                fullName={a?.full_name}
+                                email={a?.email}
+                                size="md"
+                                showBorder
+                                borderColor="border-2 border-[#0b0e14]"
+                              />
+                            ))}
+                            {attendees.length > 5 && (
+                              <div className="relative w-9 h-9 rounded-full bg-white/10 border-2 border-[#0b0e14] flex items-center justify-center">
+                                <span className="text-[11px] font-semibold text-[#ffffff]">+{attendees.length - 5}</span>
+                              </div>
+                            )}
+                          </div>
+                          <span className="text-sm text-[#a1a4a5]">
+                            {attendees.length} going{capacityInfo.hasCapacity ? ` · ${capacityInfo.remainingSeats} left` : ''}
+                          </span>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-[#a1a4a5]">Be the first to join.</p>
+                      )}
+                    </button>
+                  </div>
+
                   {/* Run-of-show timeline (renders nothing when the event has none) */}
                   <EventTimeline eventId={eventData.id} isLive={isEventLive()} />
 
@@ -3895,7 +3855,7 @@ const EventDetails = () => {
                       </div>
 
                       {/* Google Maps */}
-                      <div className="mt-4 bg-[#000000] rounded-lg overflow-hidden shadow-sm border border-[#292d30]">
+                      <div className="mt-4 glass-raised overflow-hidden">
                         <div className="p-4">
                           <div className="w-full h-48 bg-[#0b0e14] rounded-lg overflow-hidden">
                             <iframe
@@ -3922,7 +3882,7 @@ const EventDetails = () => {
 
                       {canSeeMeetingDetails() ? (
                         // Show meeting details to registered users within 1 hour of event
-                        <div className="mt-4 bg-[#000000] rounded-lg overflow-hidden shadow-sm border border-[#292d30]">
+                        <div className="mt-4 glass-raised overflow-hidden">
                           <div className="p-4">
                             <div className="flex items-center justify-between">
                               <div>

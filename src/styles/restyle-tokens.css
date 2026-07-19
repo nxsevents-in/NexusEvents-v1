@@ -1,0 +1,184 @@
+/* ============================================================================
+ * Liquid Glass — tokens layer (single source of visual truth)
+ * ----------------------------------------------------------------------------
+ * The whole Liquid Glass system lives here. Components reference these variables
+ * and the .glass* recipes; no component hardcodes glass colors. Swapping the
+ * visual style later = swapping this one file.
+ *
+ * Imported LAST (after index.css, in main.tsx) so it wins the cascade over the
+ * existing shadcn HSL tokens, which are preserved (brand intact) — Liquid Glass
+ * is layered on top, not a replacement.
+ *
+ * Three mandatory layers (see references/liquid-glass.md):
+ *   (a) ambient background with color variation  -> .ambient-bg  (or ShaderGradient)
+ *   (b) glass surfaces                            -> .glass / .glass-raised / .glass-nav
+ *   (c) content
+ * Glass over a flat page reads as broken, so the ambient layer is required.
+ * ==========================================================================*/
+
+:root {
+  /* Accent + geometry are theme-independent. Accent = the brand blue (#3b9eff);
+     primary buttons stay solid in it — glass alone doesn't read as clickable. */
+  --glass-accent: oklch(0.68 0.16 250);
+  --glass-accent-contrast: oklch(0.15 0.02 250);
+  --glass-blur: 24px;
+  --glass-saturate: 160%;
+  --glass-radius: 20px;
+
+  /* LIGHT is the base theme; dark mode adds `.dark` (shadcn convention).
+     Fills are black-based; ambient base near-white with color pools. */
+  --ambient-bg:
+    radial-gradient(60% 50% at 18% 8%, oklch(0.80 0.12 265 / 0.20), transparent 60%),
+    radial-gradient(52% 42% at 88% 18%, oklch(0.82 0.11 220 / 0.18), transparent 60%),
+    radial-gradient(50% 50% at 60% 100%, oklch(0.80 0.10 300 / 0.16), transparent 60%),
+    oklch(0.97 0.005 265);
+  --glass-fill: oklch(0 0 0 / 0.05);
+  --glass-fill-raised: oklch(0 0 0 / 0.08);
+  --glass-border: oklch(0 0 0 / 0.10);
+  --glass-border-strong: oklch(0 0 0 / 0.16);
+  --glass-specular: linear-gradient(180deg, oklch(1 0 0 / 0.70), oklch(1 0 0 / 0.15) 30%, transparent);
+  --glass-shadow: 0 8px 32px oklch(0 0 0 / 0.12);
+  --glass-solid-twin: oklch(0.98 0.005 265);
+}
+
+/* Dark theme — the default Nexus experience (index.html adds `.dark` on load).
+   Fills flip to white-based; ambient base deep blue-black. */
+.dark {
+  --ambient-bg:
+    radial-gradient(60% 50% at 18% 8%, oklch(0.72 0.15 265 / 0.30), transparent 60%),
+    radial-gradient(52% 42% at 88% 18%, oklch(0.74 0.14 220 / 0.26), transparent 60%),
+    radial-gradient(50% 50% at 60% 100%, oklch(0.70 0.13 300 / 0.22), transparent 60%),
+    oklch(0.15 0.02 265);
+  --glass-fill: oklch(1 0 0 / 0.08);
+  --glass-fill-raised: oklch(1 0 0 / 0.14);
+  --glass-border: oklch(1 0 0 / 0.18);
+  --glass-border-strong: oklch(1 0 0 / 0.25);
+  --glass-specular: linear-gradient(180deg, oklch(1 0 0 / 0.35), oklch(1 0 0 / 0.05) 30%, transparent);
+  --glass-shadow: 0 8px 32px oklch(0 0 0 / 0.35);
+  --glass-solid-twin: oklch(0.22 0.02 265);
+}
+
+/* ── Ambient background substrate ─────────────────────────────────────────── */
+/* Put on a full-bleed wrapper (or body) behind glass surfaces. Pages that use
+   ShaderGradientStationary already have a valid substrate and don't need this. */
+.ambient-bg {
+  background: var(--ambient-bg);
+  background-attachment: fixed;
+}
+
+/* ── The glass recipe ─────────────────────────────────────────────────────── */
+.glass,
+.glass-raised,
+.glass-nav,
+.glass-modal {
+  background: var(--glass-fill);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  box-shadow: var(--glass-shadow);
+}
+
+/* Static surfaces (cards, panels) need their own positioning context so the
+   specular ::before anchors correctly. Nav/modal already position themselves
+   (sticky/fixed), so we must NOT set position on them or we'd clobber it. */
+.glass,
+.glass-raised {
+  position: relative;
+}
+
+/* Raised cards/popovers/modals read a touch more solid. */
+.glass-raised,
+.glass-modal {
+  background: var(--glass-fill-raised);
+}
+
+/* Navbar: full-width, sticky chrome. Fully transparent fill and no borders or
+   specular edge — just the backdrop blur over the ambient background. */
+.glass-nav {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* No specular highlight line on the navbar. */
+.glass-nav::before {
+  content: none;
+}
+
+/* Specular top edge — the 1px top-lit inner border that sells the glass. */
+.glass::before,
+.glass-raised::before,
+.glass-nav::before,
+.glass-modal::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--glass-specular);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Interactive glass (ghost/secondary buttons, clickable tiles): bloom the fill
+   and lift saturation on hover. No scale transforms on glass — edges shimmer. */
+.glass-interactive {
+  transition: background 180ms ease, backdrop-filter 180ms ease;
+  cursor: pointer;
+}
+.glass-interactive:hover {
+  background: var(--glass-fill-raised);
+  backdrop-filter: blur(var(--glass-blur)) saturate(200%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(200%);
+}
+
+/* Glass input: base fill, stronger border, accent focus ring at full opacity. */
+.glass-input {
+  background: var(--glass-fill);
+  border: 1px solid var(--glass-border-strong);
+  border-radius: 12px;
+  backdrop-filter: blur(16px) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(16px) saturate(var(--glass-saturate));
+}
+.glass-input:focus-visible {
+  outline: 2px solid var(--glass-accent);
+  outline-offset: 1px;
+}
+
+/* Modal backdrop: dim + light blur restores contrast headroom behind a glass
+   panel (glass-over-glass is capped at two levels). */
+.glass-backdrop {
+  background: oklch(0 0 0 / 0.4);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* Solid accent primary button — glass never carries the primary action. */
+.glass-accent-btn {
+  background: var(--glass-accent);
+  color: var(--glass-accent-contrast);
+  border: none;
+}
+
+/* ── Reduced transparency: every glass surface has a solid twin ───────────── */
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-raised,
+  .glass-nav,
+  .glass-modal,
+  .glass-input {
+    background: var(--glass-solid-twin);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* ── Reduced motion: kill the liquid hover transitions ────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .glass-interactive {
+    transition: none;
+  }
+}

@@ -8,9 +8,10 @@ import { Loader } from "@/components/ui/loader"
 import { useToast } from "@/components/ui/use-toast"
 import { EventCard, type EventCardEvent } from "@/components/EventCard"
 import ShaderGradientStationary from "@/components/ShaderGradientStationary"
-import { useNexus } from "@/hooks/useNexus"
-import { joinFreeNexus } from "@/utils/nexusRepository"
+import { useNexus, useMyNexusRole } from "@/hooks/useNexus"
+import { joinFreeNexus, anyEmailPassesDomainGate, fetchMyVerifiedEmails, canManageEvents } from "@/utils/nexusRepository"
 import { fetchEventsByNexus, type Event } from "@/utils/eventsRepository"
+import { DomainVerifyDialog } from "@/components/DomainVerifyDialog"
 
 /**
  * The public front door for a Nexus, routed at /nexus/:slug (see the Nexus
@@ -57,6 +58,16 @@ function NexusPage() {
   const [joined, setJoined] = useState(false)
   const [joining, setJoining] = useState(false)
 
+  // Already a member? Reflect it so we don't offer a duplicate Join (→ 409).
+  const { role: myRole } = useMyNexusRole(nexus?.id, user?.id)
+  useEffect(() => {
+    if (myRole) setJoined(true)
+  }, [myRole])
+
+  // Verified secondary emails (for domain-gated join) + the verify dialog.
+  const [verifiedEmails, setVerifiedEmails] = useState<string[]>([])
+  const [verifyOpen, setVerifyOpen] = useState(false)
+
   // ── Auth (works for both logged-in and logged-out visitors) ──
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -69,6 +80,25 @@ function NexusPage() {
     })
     return () => subscription.unsubscribe()
   }, [])
+
+  // ── Verified secondary emails (for domain-gated join) ──
+  useEffect(() => {
+    if (!user) {
+      setVerifiedEmails([])
+      return
+    }
+    let active = true
+    fetchMyVerifiedEmails(user.id)
+      .then((rows) => {
+        if (active) setVerifiedEmails(rows)
+      })
+      .catch(() => {
+        if (active) setVerifiedEmails([])
+      })
+    return () => {
+      active = false
+    }
+  }, [user])
 
   // ── Upcoming events for this Nexus ──
   useEffect(() => {
@@ -104,6 +134,23 @@ function NexusPage() {
 
   const isFree = nexus?.membershipType === "free"
 
+  // Every email that can satisfy the gate: the login email + verified ones.
+  const gateEmails = useMemo(
+    () => [user?.email, ...verifiedEmails],
+    [user?.email, verifiedEmails],
+  )
+
+  // A signed-in user is blocked when the Nexus has a gate none of their emails
+  // satisfy — but they can verify an eligible address to get in.
+  const gateBlocks = useMemo(
+    () =>
+      !joined &&
+      !!user &&
+      !!nexus &&
+      !anyEmailPassesDomainGate(gateEmails, nexus.gateEmailDomains),
+    [joined, user, nexus, gateEmails],
+  )
+
   const handleJoin = async () => {
     if (!nexus) return
     // Logged out → route to sign-in and come back to this page.
@@ -112,17 +159,51 @@ function NexusPage() {
       navigate(`/auth?redirectTo=${encodeURIComponent(here)}`)
       return
     }
+    // Gated and no eligible email yet → open the verification flow instead.
+    if (gateBlocks) {
+      setVerifyOpen(true)
+      return
+    }
     try {
       setJoining(true)
-      await joinFreeNexus(nexus.id, user.id)
+      await joinFreeNexus(nexus.id, user.id, { emails: gateEmails, domains: nexus.gateEmailDomains })
       setJoined(true)
       toast({ title: "Joined", description: `You're now a member of ${nexus.name}.` })
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Please try again."
-      toast({ title: "Couldn't join", description: message, variant: "destructive" })
+      handleJoinError(err)
     } finally {
       setJoining(false)
     }
+  }
+
+  // After a successful verification, add the address and immediately join.
+  const handleVerified = async (verifiedEmail: string) => {
+    if (!nexus || !user) return
+    const nextEmails = [...gateEmails, verifiedEmail]
+    setVerifiedEmails((prev) => (prev.includes(verifiedEmail) ? prev : [...prev, verifiedEmail]))
+    try {
+      setJoining(true)
+      await joinFreeNexus(nexus.id, user.id, { emails: nextEmails, domains: nexus.gateEmailDomains })
+      setJoined(true)
+      toast({ title: "Joined", description: `You're now a member of ${nexus.name}.` })
+    } catch (err) {
+      handleJoinError(err)
+    } finally {
+      setJoining(false)
+    }
+  }
+
+  // A duplicate insert (unique nexus_id+user_id) means they're already in.
+  const handleJoinError = (err: unknown) => {
+    const code = (err as { code?: string })?.code
+    const status = (err as { status?: number })?.status
+    if (code === "23505" || status === 409) {
+      setJoined(true)
+      toast({ title: "Already a member", description: `You're already part of ${nexus?.name}.` })
+      return
+    }
+    const message = err instanceof Error ? err.message : "Please try again."
+    toast({ title: "Couldn't join", description: message, variant: "destructive" })
   }
 
   // ── Loading ──
@@ -188,15 +269,37 @@ function NexusPage() {
                   <h1 className="text-2xl sm:text-3xl font-bold text-[#ffffff] truncate">{nexus.name}</h1>
                 </div>
 
-                <div className="shrink-0">
-                  {isFree ? (
+                <div className="shrink-0 flex flex-col items-stretch sm:items-end gap-1.5">
+                  {canManageEvents(myRole) && (
                     <Button
                       variant="liquidGlass"
-                      onClick={handleJoin}
-                      disabled={joined || joining}
+                      onClick={() => navigate(`/nexus/${nexus.slug}/manage`)}
                     >
-                      {joined ? "Joined" : joining ? "Joining..." : "Join"}
+                      Manage
                     </Button>
+                  )}
+                  {isFree ? (
+                    <>
+                      <Button
+                        variant="liquidGlass"
+                        onClick={handleJoin}
+                        disabled={joined || joining}
+                      >
+                        {joined
+                          ? "Joined"
+                          : joining
+                            ? "Joining..."
+                            : gateBlocks
+                              ? `Verify ${nexus.gateEmailDomains.join(", ")} email`
+                              : "Join"}
+                      </Button>
+                      {gateBlocks && (
+                        <p className="text-xs text-[#a1a4a5] max-w-[16rem] text-left sm:text-right">
+                          Restricted to {nexus.gateEmailDomains.join(", ")} emails. Verify an eligible
+                          address to join — it doesn&rsquo;t have to be your login email.
+                        </p>
+                      )}
+                    </>
                   ) : (
                     <Button variant="liquidGlass" disabled>
                       Membership — coming soon
@@ -241,6 +344,15 @@ function NexusPage() {
           )}
         </div>
       </div>
+
+      {nexus && (
+        <DomainVerifyDialog
+          open={verifyOpen}
+          onOpenChange={setVerifyOpen}
+          gateDomains={nexus.gateEmailDomains}
+          onVerified={handleVerified}
+        />
+      )}
     </div>
   )
 }

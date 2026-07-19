@@ -22,17 +22,21 @@ function useAsync<T>(
   enabled = true,
 ): { data: T; loading: boolean; error: unknown } {
   const [data, setData] = useState<T>(fallback);
-  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<unknown>(null);
+  // Tracks which inputs have finished resolving. Deriving `loading` from this
+  // (rather than a separate loading flag set inside the effect) closes the race
+  // where `enabled` flips true but the effect's setLoading(true) hasn't run yet,
+  // so consumers briefly saw loading=false with data still unresolved.
+  const [settledKey, setSettledKey] = useState<string | null>(null);
+  const depsKey = JSON.stringify(deps);
 
   useEffect(() => {
     if (!enabled) {
       setData(fallback);
-      setLoading(false);
+      setError(null);
       return;
     }
     let active = true;
-    setLoading(true);
     setError(null);
     run()
       .then((result) => {
@@ -42,14 +46,15 @@ function useAsync<T>(
         if (active) setError(err);
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setSettledKey(depsKey);
       });
     return () => {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, enabled]);
 
+  const loading = enabled && settledKey !== depsKey;
   return { data, loading, error };
 }
 

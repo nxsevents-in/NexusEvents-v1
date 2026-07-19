@@ -210,7 +210,7 @@ export const Header = () => {
   return (
     <TooltipProvider delayDuration={300}>
       <header
-        className="fixed left-0 right-0 bg-white/50 dark:bg-gray-900/50 backdrop-blur-md z-50 border-b border-gray-100/40 dark:border-gray-800/40"
+        className="glass-nav fixed left-0 right-0 z-50"
         style={{
           top: "var(--announcement-offset, 0px)",
           paddingTop: "env(safe-area-inset-top, 0px)",

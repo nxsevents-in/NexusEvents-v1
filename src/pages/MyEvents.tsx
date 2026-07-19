@@ -248,7 +248,7 @@ const MyEvents = () => {
           </div>
 
           {/* Events Section */}
-          <div className="bg-white/30 dark:bg-gray-800/30 backdrop-blur-md rounded-2xl p-8 shadow-sm border border-gray-100/20 dark:border-gray-700/20">
+          <div className="glass-raised p-8">
             {userEvents.length > 0 ? (
               /* User's Events */
               <div>
@@ -257,7 +257,7 @@ const MyEvents = () => {
                   {userEvents.map((event) => (
                     <div
                       key={event.id}
-                      className="bg-white/80 dark:bg-gray-900/60 backdrop-blur-md rounded-2xl shadow-xl border border-gray-200/50 dark:border-gray-800/50 overflow-hidden hover:shadow-2xl hover:translate-y-[-4px] transition-all duration-500 ease-out cursor-pointer group"
+                      className="glass glass-interactive rounded-2xl overflow-hidden cursor-pointer group"
                       onClick={() => {
                         haptics.tap();
                         navigate(`/event/${event.id}`);

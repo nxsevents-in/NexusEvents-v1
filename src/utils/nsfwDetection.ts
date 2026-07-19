@@ -16,6 +16,22 @@ const getFunctionUrl = () =>
     ? 'http://localhost:8888/.netlify/functions/nsfw-check'
     : '/.netlify/functions/nsfw-check';
 
+// Allow turning the client-side NSFW scan off — mainly for local `bun run dev`
+// where the Netlify function (:8888) isn't running, so the scan would otherwise
+// fail every image upload. Disabled by default in dev; always on in production.
+// Override with VITE_DISABLE_NSFW_SCAN: set 'false' to force it on in dev, or
+// 'true' to also turn it off in a production build.
+const NSFW_SCAN_DISABLED =
+  import.meta.env.VITE_DISABLE_NSFW_SCAN === 'true' ||
+  (import.meta.env.DEV && import.meta.env.VITE_DISABLE_NSFW_SCAN !== 'false');
+
+const NSFW_PASS = {
+  isNSFW: false,
+  confidence: 0,
+  category: 'Skipped',
+  details: { porn: 0, sexy: 0, hentai: 0, drawing: 0, neutral: 0 },
+};
+
 const resizeForCheck = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -64,6 +80,9 @@ export const isImageNSFW = async (
   category: string;
   details: { porn: number; sexy: number; hentai: number; drawing: number; neutral: number };
 }> => {
+  if (NSFW_SCAN_DISABLED) {
+    return NSFW_PASS;
+  }
   try {
     const imageBase64 = await resizeForCheck(file);
     const res = await fetchWithCSRF(getFunctionUrl(), {

@@ -109,6 +109,56 @@ export function resolveNexusSlug(input: string): { valid: boolean; error?: strin
   return validateSlug(input);
 }
 
+/**
+ * Extract the lowercased domain from an email ("A@VIT.edu" -> "vit.edu").
+ * Returns null when there's no parseable domain.
+ */
+export function emailDomainOf(email: string | null | undefined): string | null {
+  if (!email) return null;
+  const at = email.lastIndexOf('@');
+  if (at < 0) return null;
+  const domain = email.slice(at + 1).toLowerCase().trim();
+  return domain || null;
+}
+
+/**
+ * Does `email` satisfy a Nexus's email-domain gate?
+ *
+ * An empty (or absent) gate list means "open to anyone". A non-empty list
+ * admits an email whose domain exactly matches an allowed domain, or is a
+ * subdomain of one — so a gate of `vit.edu` also admits
+ * `student@chennai.vit.edu`. Gate entries are normalized the same way the
+ * create/manage UIs store them (trimmed, leading `@` stripped, lowercased).
+ */
+export function emailPassesDomainGate(
+  email: string | null | undefined,
+  gateDomains: string[] | null | undefined,
+): boolean {
+  const gates = (gateDomains ?? [])
+    .map((d) => d.trim().replace(/^@/, '').toLowerCase())
+    .filter(Boolean);
+  if (gates.length === 0) return true;
+  const domain = emailDomainOf(email);
+  if (!domain) return false;
+  return gates.some((d) => domain === d || domain.endsWith('.' + d));
+}
+
+/**
+ * Does ANY of the given emails satisfy the gate? Used when a user has a login
+ * email plus one or more verified secondary emails. An empty gate is open even
+ * when no emails are supplied.
+ */
+export function anyEmailPassesDomainGate(
+  emails: (string | null | undefined)[],
+  gateDomains: string[] | null | undefined,
+): boolean {
+  const gates = (gateDomains ?? [])
+    .map((d) => d.trim().replace(/^@/, '').toLowerCase())
+    .filter(Boolean);
+  if (gates.length === 0) return true;
+  return emails.some((e) => emailPassesDomainGate(e, gates));
+}
+
 // ── Client-touching fetch functions ─────────────────────────────────────────
 // Thin adapters over Supabase. Not unit-tested (would require faking the query
 // builder) — the tested logic lives in the pure core above. Cast to `any`
@@ -225,8 +275,14 @@ export async function fetchNexusMembers(
 export async function joinFreeNexus(
   nexusId: string,
   userId: string,
+  gate?: { emails: (string | null | undefined)[]; domains: string[] } | null,
   client: Client = supabase,
 ): Promise<NexusMember> {
+  if (gate && !anyEmailPassesDomainGate(gate.emails, gate.domains)) {
+    throw new Error(
+      `Membership is restricted to ${gate.domains.join(', ')} email addresses.`,
+    );
+  }
   const { data, error } = await (client as any)
     .from('nexus_members')
     .insert({
@@ -239,6 +295,65 @@ export async function joinFreeNexus(
     .single();
   if (error) throw error;
   return normalizeNexusMember(data);
+}
+
+// ── Verified secondary emails (domain-gate OTP) ─────────────────────────────
+// Backed by the `verify-domain-email` edge function + user_verified_emails.
+
+/** The signed-in user's verified secondary email addresses (lowercased). */
+export async function fetchMyVerifiedEmails(
+  userId: string,
+  client: Client = supabase,
+): Promise<string[]> {
+  if (!userId) return [];
+  const { data, error } = await (client as any)
+    .from('user_verified_emails')
+    .select('email')
+    .eq('user_id', userId);
+  if (error) throw error;
+  return (data ?? []).map((r: any) => String(r.email).toLowerCase());
+}
+
+/** Email a one-time code to `email` to prove the current user owns it. */
+export async function sendDomainOtp(
+  email: string,
+  client: Client = supabase,
+): Promise<void> {
+  const { data, error } = await (client as any).functions.invoke('verify-domain-email', {
+    body: { action: 'send', email },
+  });
+  if (error) throw new Error(await extractFnError(error, 'Could not send the code.'));
+  if (data?.error) throw new Error(data.error);
+}
+
+/** Confirm the code for `email`; on success the address is stored as verified. */
+export async function verifyDomainOtp(
+  email: string,
+  code: string,
+  client: Client = supabase,
+): Promise<void> {
+  const { data, error } = await (client as any).functions.invoke('verify-domain-email', {
+    body: { action: 'verify', email, code },
+  });
+  if (error) throw new Error(await extractFnError(error, 'Could not verify the code.'));
+  if (data?.error) throw new Error(data.error);
+}
+
+/**
+ * Edge-function errors surface as a FunctionsHttpError whose real message lives
+ * in the JSON response body; dig it out for a useful toast.
+ */
+async function extractFnError(error: any, fallback: string): Promise<string> {
+  try {
+    const ctx = error?.context;
+    if (ctx && typeof ctx.json === 'function') {
+      const body = await ctx.json();
+      if (body?.error) return body.error;
+    }
+  } catch {
+    /* fall through */
+  }
+  return error?.message || fallback;
 }
 
 /** Assign (or change) a member's role. Upserts on (nexus_id, user_id). */

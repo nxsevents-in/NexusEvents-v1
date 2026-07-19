@@ -5,6 +5,9 @@ import {
   canManageEvents,
   canManageCommunity,
   resolveNexusSlug,
+  emailDomainOf,
+  emailPassesDomainGate,
+  anyEmailPassesDomainGate,
   type NexusRole,
 } from '@/utils/nexusRepository';
 
@@ -144,5 +147,79 @@ describe('resolveNexusSlug', () => {
 
   it('accepts a slug with numbers and single hyphens', () => {
     expect(resolveNexusSlug('club-2026')).toEqual({ valid: true });
+  });
+});
+
+describe('emailDomainOf', () => {
+  it('extracts and lowercases the domain', () => {
+    expect(emailDomainOf('Student@VIT.edu')).toBe('vit.edu');
+  });
+
+  it('uses the last @ for addresses with quirks', () => {
+    expect(emailDomainOf('weird@a@b.com')).toBe('b.com');
+  });
+
+  it('returns null for missing or malformed emails', () => {
+    expect(emailDomainOf(null)).toBeNull();
+    expect(emailDomainOf(undefined)).toBeNull();
+    expect(emailDomainOf('no-at-sign')).toBeNull();
+    expect(emailDomainOf('trailing@')).toBeNull();
+  });
+});
+
+describe('emailPassesDomainGate', () => {
+  it('is open when the gate list is empty or absent', () => {
+    expect(emailPassesDomainGate('anyone@gmail.com', [])).toBe(true);
+    expect(emailPassesDomainGate('anyone@gmail.com', null)).toBe(true);
+    expect(emailPassesDomainGate(null, [])).toBe(true);
+  });
+
+  it('admits an exact domain match (case-insensitive)', () => {
+    expect(emailPassesDomainGate('a@VIT.edu', ['vit.edu'])).toBe(true);
+  });
+
+  it('admits a subdomain of an allowed domain', () => {
+    expect(emailPassesDomainGate('student@chennai.vit.edu', ['vit.edu'])).toBe(true);
+  });
+
+  it('rejects a domain that only shares a suffix but is not a subdomain', () => {
+    expect(emailPassesDomainGate('a@notvit.edu', ['vit.edu'])).toBe(false);
+    expect(emailPassesDomainGate('a@evit.edu', ['vit.edu'])).toBe(false);
+  });
+
+  it('rejects an email whose domain is not in the gate', () => {
+    expect(emailPassesDomainGate('a@gmail.com', ['vit.edu', 'iitb.ac.in'])).toBe(false);
+  });
+
+  it('rejects a missing email when a gate is set', () => {
+    expect(emailPassesDomainGate(null, ['vit.edu'])).toBe(false);
+    expect(emailPassesDomainGate('no-domain', ['vit.edu'])).toBe(false);
+  });
+
+  it('normalizes gate entries (strips leading @, trims, lowercases)', () => {
+    expect(emailPassesDomainGate('a@vit.edu', ['  @VIT.edu ', ''])).toBe(true);
+  });
+});
+
+describe('anyEmailPassesDomainGate', () => {
+  it('is open when the gate is empty, even with no emails', () => {
+    expect(anyEmailPassesDomainGate([], [])).toBe(true);
+    expect(anyEmailPassesDomainGate([null, undefined], null)).toBe(true);
+  });
+
+  it('passes when the login email matches', () => {
+    expect(anyEmailPassesDomainGate(['a@vit.edu', 'b@gmail.com'], ['vit.edu'])).toBe(true);
+  });
+
+  it('passes when only a verified secondary email matches', () => {
+    expect(anyEmailPassesDomainGate(['me@gmail.com', 'me@vit.edu'], ['vit.edu'])).toBe(true);
+  });
+
+  it('fails when none of the emails match the gate', () => {
+    expect(anyEmailPassesDomainGate(['a@gmail.com', 'b@outlook.com'], ['vit.edu'])).toBe(false);
+  });
+
+  it('ignores null/undefined emails', () => {
+    expect(anyEmailPassesDomainGate([null, undefined], ['vit.edu'])).toBe(false);
   });
 });
