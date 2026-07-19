@@ -12,6 +12,7 @@ export default defineConfig({
   },
   server: {
     host: true, // Listen on 0.0.0.0 so you can open the app on your phone (same Wi‑Fi)
+    allowedHosts: true,
     proxy: {
       // Proxy API requests to Netlify Functions during development
       '/.netlify/functions/': {

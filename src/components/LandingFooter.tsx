@@ -46,7 +46,7 @@ const LandingFooter = () => {
 
   return (
     <footer className="border-t border-border bg-black text-white">
-      <div className="grid min-h-[8.5rem] gap-6 border-b border-white/10 px-5 py-8 text-sm font-medium text-[var(--color-bone-white)] sm:grid-cols-[1fr_1fr_1fr] sm:px-8 lg:px-[clamp(2rem,8vw,9rem)]">
+      <div className="grid min-h-[8.5rem] gap-6 px-5 py-8 text-sm font-medium text-[var(--color-bone-white)] sm:grid-cols-[1fr_1fr_1fr] sm:px-8 lg:px-[clamp(2rem,8vw,9rem)]">
         <div>
           <p>Nexus clock {footerTime}</p>
           <p className="mt-1 text-[var(--color-ash-gray)]">{footerDate} (GMT +05:30)</p>
@@ -74,27 +74,6 @@ const LandingFooter = () => {
               Terms
             </a>
           </div>
-        </div>
-      </div>
-
-      <div className="relative isolate min-h-[22rem] overflow-hidden border-x border-white/10 bg-[#d8d8d2] sm:min-h-[26rem] lg:min-h-[30rem]">
-        <FooterShaderFallback />
-        <Suspense fallback={null}>
-          <ShaderGradientFooterVisual />
-        </Suspense>
-        <div className="nexus-footer-halftone absolute inset-0 z-10" aria-hidden="true" />
-        <div className="absolute inset-0 z-20 bg-[linear-gradient(180deg,rgba(255,255,255,0.2)_0%,rgba(255,255,255,0)_28%,rgba(0,0,0,0.2)_100%)]" aria-hidden="true" />
-
-        <div className="relative z-30 grid min-h-[22rem] items-center gap-12 px-5 py-16 text-[#111] sm:min-h-[26rem] sm:px-8 lg:min-h-[30rem] lg:grid-cols-[1fr_1fr] lg:px-[clamp(2rem,8vw,9rem)]">
-          <div className="flex items-center gap-3 text-2xl font-extrabold tracking-[-0.03em] sm:text-3xl">
-            <img src="/assets/images/branding/logo.svg" alt="" className="h-9 w-9 grayscale contrast-150" aria-hidden="true" />
-            <span className="text-white mix-blend-difference">NEXUS</span>
-          </div>
-
-          <p className="max-w-[28rem] text-balance text-2xl font-semibold leading-tight text-[#eeeeea] drop-shadow-[0_1px_0_rgba(0,0,0,0.5)] lg:justify-self-end lg:text-right">
-           Discover yourself.
-            
-          </p>
         </div>
       </div>
     </footer>

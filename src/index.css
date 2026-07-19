@@ -196,6 +196,31 @@
         opacity: 0.86;
     }
 
+    .nexus-glass-panel.theme-blue::before {
+        background:
+            radial-gradient(
+                ellipse at 12% 0%,
+                rgba(59, 130, 246, 0.24),
+                transparent 38%
+            ),
+            radial-gradient(
+                ellipse at 54% 0%,
+                rgba(6, 182, 212, 0.14),
+                transparent 42%
+            ),
+            radial-gradient(
+                ellipse at 88% 16%,
+                rgba(99, 102, 241, 0.18),
+                transparent 45%
+            ),
+            linear-gradient(
+                112deg,
+                transparent 0%,
+                rgba(255, 255, 255, 0.08) 42%,
+                transparent 56%
+            );
+    }
+
     .nexus-glass-panel::after {
         content: "";
         position: absolute;
@@ -239,6 +264,30 @@
         mix-blend-mode: overlay;
         opacity: 0.28;
         pointer-events: none;
+    }
+
+    .hero-image-responsive {
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 65svh;
+        width: 100%;
+        object-fit: cover;
+        object-position: center;
+        z-index: -20;
+        opacity: 0.7;
+        -webkit-mask-image: linear-gradient(to bottom, black 0%, black 70%, transparent 100%);
+        mask-image: linear-gradient(to bottom, black 0%, black 70%, transparent 100%);
+    }
+
+    @media (min-width: 640px) {
+        .hero-image-responsive {
+            inset: 0 0 0 auto;
+            height: 100%;
+            width: 72%;
+            object-position: 64% center;
+            -webkit-mask-image: linear-gradient(to left, black 0%, black 58%, transparent 100%);
+            mask-image: linear-gradient(to left, black 0%, black 58%, transparent 100%);
+        }
     }
 }
 
@@ -577,6 +626,11 @@
         --glass-btn-bg-active: transparent;
         --glass-btn-border: none;
         --glass-btn-border-hover: none;
+        --glass-btn-bg-sec: transparent;
+        --glass-btn-bg-sec-hover: transparent;
+        --glass-btn-bg-sec-active: transparent;
+        --glass-btn-border-sec: none;
+        --glass-btn-border-sec-hover: none;
         --glass-btn-shadow: none;
         --glass-btn-shadow-hover: none;
         --glass-btn-shadow-active: none;
@@ -600,27 +654,28 @@
 
     .theme-liquid-glass,
     [data-theme="liquid-glass"] {
-        --glass-btn-bg: rgba(255, 255, 255, 0.12);
-        --glass-btn-bg-hover: rgba(255, 255, 255, 0.18);
-        --glass-btn-bg-active: rgba(255, 255, 255, 0.08);
-        --glass-btn-border: 1px solid rgba(255, 255, 255, 0.25);
-        --glass-btn-border-hover: 1px solid rgba(255, 255, 255, 0.35);
-        --glass-btn-shadow:
-            inset 0 1px 1px rgba(255, 255, 255, 0.4),
-            0 4px 12px rgba(0, 0, 0, 0.15);
-        --glass-btn-shadow-hover:
-            inset 0 1px 1px rgba(255, 255, 255, 0.4),
-            0 6px 16px rgba(0, 0, 0, 0.2);
-        --glass-btn-shadow-active:
-            inset 0 1px 2px rgba(0, 0, 0, 0.2),
-            0 2px 8px rgba(0, 0, 0, 0.1);
-        --glass-btn-text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
-        --glass-btn-radius: 999px;
-        --glass-btn-radius-sec: 24px;
-        --glass-btn-backdrop: blur(20px) saturate(180%);
-        --glass-btn-backdrop-active: blur(16px) saturate(160%);
-        --glass-btn-hover-transform: scale(1.02) brightness(1.1);
-        --glass-btn-active-transform: scale(0.97);
+        --glass-btn-bg: rgba(255, 255, 255, 0.08);
+        --glass-btn-bg-hover: rgba(255, 255, 255, 0.14);
+        --glass-btn-bg-active: rgba(255, 255, 255, 0.04);
+        --glass-btn-border: 1px solid rgba(255, 255, 255, 0.14);
+        --glass-btn-border-hover: 1px solid rgba(255, 255, 255, 0.22);
+        
+        --glass-btn-bg-sec: rgba(255, 255, 255, 0.04);
+        --glass-btn-bg-sec-hover: rgba(255, 255, 255, 0.08);
+        --glass-btn-bg-sec-active: rgba(255, 255, 255, 0.02);
+        --glass-btn-border-sec: 1px solid rgba(255, 255, 255, 0.08);
+        --glass-btn-border-sec-hover: 1px solid rgba(255, 255, 255, 0.15);
+
+        --glass-btn-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        --glass-btn-shadow-hover: 0 6px 16px rgba(0, 0, 0, 0.22);
+        --glass-btn-shadow-active: 0 2px 4px rgba(0, 0, 0, 0.1);
+        --glass-btn-text-shadow: none;
+        --glass-btn-radius: 12px;
+        --glass-btn-radius-sec: 12px;
+        --glass-btn-backdrop: blur(12px);
+        --glass-btn-backdrop-active: blur(8px);
+        --glass-btn-hover-transform: translateY(-0.5px);
+        --glass-btn-active-transform: translateY(0.5px);
 
         --glass-card-bg: rgba(255, 255, 255, 0.08);
         --glass-card-border: 1px solid rgba(255, 255, 255, 0.18);
@@ -633,9 +688,18 @@
 
     /* Slightly more opaque in light mode so the glass is still visible */
     .theme-liquid-glass:not(.dark) {
-        --glass-btn-bg: rgba(255, 255, 255, 0.35);
-        --glass-btn-bg-hover: rgba(255, 255, 255, 0.45);
-        --glass-btn-bg-active: rgba(255, 255, 255, 0.25);
+        --glass-btn-bg: rgba(0, 0, 0, 0.06);
+        --glass-btn-bg-hover: rgba(0, 0, 0, 0.10);
+        --glass-btn-bg-active: rgba(0, 0, 0, 0.03);
+        --glass-btn-border: 1px solid rgba(0, 0, 0, 0.12);
+        --glass-btn-border-hover: 1px solid rgba(0, 0, 0, 0.20);
+        
+        --glass-btn-bg-sec: rgba(0, 0, 0, 0.03);
+        --glass-btn-bg-sec-hover: rgba(0, 0, 0, 0.06);
+        --glass-btn-bg-sec-active: rgba(0, 0, 0, 0.01);
+        --glass-btn-border-sec: 1px solid rgba(0, 0, 0, 0.08);
+        --glass-btn-border-sec-hover: 1px solid rgba(0, 0, 0, 0.15);
+        
         --glass-card-bg: rgba(255, 255, 255, 0.22);
     }
 }
@@ -672,6 +736,17 @@
 
     .glass-btn-secondary {
         border-radius: var(--glass-btn-radius-sec);
+        background: var(--glass-btn-bg-sec);
+        border: var(--glass-btn-border-sec);
+    }
+    
+    .glass-btn-secondary:hover {
+        background: var(--glass-btn-bg-sec-hover);
+        border: var(--glass-btn-border-sec-hover);
+    }
+    
+    .glass-btn-secondary:active {
+        background: var(--glass-btn-bg-sec-active);
     }
 
     @media (prefers-reduced-motion: reduce) {
