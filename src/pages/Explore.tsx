@@ -6,7 +6,6 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { supabase } from "@/integrations/supabase/client"
 import { useToast } from "@/components/ui/use-toast"
 import { Search, MapPin, Calendar, Palette, Briefcase, GraduationCap, Music, Baby, Utensils, Gamepad2, Sparkles, Users, Trophy, Cpu, Plane, X as XIcon, Building2, ArrowRight, Plus, Compass } from "@/lib/icons"
-import ShaderGradientStationary from '@/components/ShaderGradientStationary'
 import EventTicketView from '@/components/EventTicketView'
 import { User as UserType } from "@supabase/supabase-js"
 import { getUserInterests } from "@/utils/userInterests"
@@ -86,6 +85,17 @@ const CONSUMER_DOMAINS = new Set([
   'gmail.com', 'googlemail.com', 'yahoo.com', 'outlook.com', 'hotmail.com',
   'icloud.com', 'proton.me', 'protonmail.com', 'live.com', 'aol.com',
 ])
+
+// Quiet, editorial empty state used inside the "Your world" instrument cells.
+function EmptyState({ icon: Icon, title, body }: { icon: React.ComponentType<{ className?: string }>; title: string; body?: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-8 text-center">
+      <Icon className="mb-3 h-8 w-8 text-[#a1a4a5]" />
+      <p className="text-[13px] text-[#a1a4a5]">{title}</p>
+      {body && <p className="mt-1 text-[12px] text-[#6e727a]">{body}</p>}
+    </div>
+  )
+}
 
 function Explore() {
   const [user, setUser] = useState<UserType | null>(null)
@@ -289,10 +299,10 @@ function Explore() {
 
   if (!sessionChecked || isLoading) {
     return (
-      <div className="min-h-screen w-full bg-[#000000] flex items-center justify-center">
+      <div className="min-h-screen w-full ambient-bg flex items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-center">
           <Loader size="lg" className="text-[#a1a4a5]" />
-          <p className="text-[#a1a4a5] text-sm">Loading events...</p>
+          <p className="text-[#a1a4a5] text-[13px]">Loading events…</p>
         </div>
       </div>
     )
@@ -301,48 +311,56 @@ function Explore() {
   // ── Render ──
 
   return (
-    <div className="min-h-screen w-full bg-[#000000] relative">
-      <ShaderGradientStationary opacity={0.4} />
+    <div className="min-h-screen w-full ambient-bg relative">
       <AnnouncementBar config={config} page="explore" />
 
-      <div className="pt-safe-mobile pb-16 relative z-10">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12">
+      <div className="pt-safe-mobile pb-24 relative z-10">
+        <div className="mx-auto max-w-[1200px] px-5 sm:px-8 lg:px-12">
 
-          {/* ─── Header ─── */}
-          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6 sm:mb-8">
-            <div>
-              <h1 className="text-[1.75rem] leading-[1.05] sm:text-4xl font-bold text-[#ffffff] tracking-[-0.02em]">Events for you</h1>
-              <p className="text-sm text-[#a1a4a5] mt-1.5">Discover what&rsquo;s happening around you and across your communities.</p>
-            </div>
-            {/* Search: full-width, comfortable 44px touch target on mobile */}
-            <div className="relative w-full sm:w-80">
-              <label htmlFor="explore-search" className="sr-only">Search events</label>
-              <Search weight="bold" className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-[#a1a4a5] pointer-events-none" />
-              <Input
-                id="explore-search"
-                type="search"
-                placeholder="Search events, places, categories…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="glass-input h-12 sm:h-11 pl-11 pr-10 w-full text-[#f0f0f0] placeholder:text-[#a1a4a5] text-[15px] sm:text-sm border-0"
-              />
-              {searchQuery && (
-                <Pressable
-                  onClick={() => setSearchQuery("")}
-                  aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 grid h-7 w-7 place-items-center rounded-full text-[#a1a4a5] hover:text-[#f0f0f0]"
-                >
-                  <XIcon className="w-4 h-4" />
-                </Pressable>
-              )}
-            </div>
-          </div>
+          {/* ─── Masthead: editorial serif title + search, closed by a hairline ─── */}
+          <header className="pt-7 sm:pt-12">
+            <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+              <div className="min-w-0">
+                <p className="font-sans text-[10px] font-semibold uppercase tracking-[0.22em] text-[#a1a4a5]">
+                  Discover
+                </p>
+                <h1 className="mt-3 font-domaine font-medium text-white text-[2.35rem] leading-[0.98] tracking-[-0.015em] sm:text-[3.15rem] lg:text-[3.6rem]">
+                  Events for you
+                </h1>
+                <p className="mt-3 max-w-[52ch] text-[15px] leading-6 text-[#a1a4a5]">
+                  Find the rooms, workshops, and nights worth showing up for.
+                </p>
+              </div>
 
-          {/* ─── Category rail — primary mobile discovery, sits right under search.
-                 Horizontal snap scroll with a scroll-edge fade so it reads as
-                 floating chrome, not a hard-cut strip. ─── */}
+              {/* Search: full-width, comfortable 48px touch target on mobile */}
+              <div className="relative w-full shrink-0 sm:w-[20rem]">
+                <label htmlFor="explore-search" className="sr-only">Search events</label>
+                <Search weight="bold" className="absolute left-4 top-1/2 -translate-y-1/2 h-[18px] w-[18px] text-[#a1a4a5] pointer-events-none" />
+                <Input
+                  id="explore-search"
+                  type="search"
+                  placeholder="Search events, places, categories…"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="glass-input h-12 w-full rounded-[13px] border-0 pl-12 pr-11 text-[15px] text-[#f0f0f0] placeholder:text-[#a1a4a5]"
+                />
+                {searchQuery && (
+                  <Pressable
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 grid h-7 w-7 place-items-center rounded-full text-[#a1a4a5] hover:text-[#f0f0f0]"
+                  >
+                    <XIcon className="h-4 w-4" />
+                  </Pressable>
+                )}
+              </div>
+            </div>
+            <div className="mt-6 h-px w-full bg-white/10 sm:mt-8" />
+          </header>
+
+          {/* ─── Category rail — full-bleed horizontal snap scroll with edge fade ─── */}
           {!isSearching && (
-            <div className="mb-7 -mx-5 sm:-mx-8 lg:-mx-12">
+            <div className="mt-5 -mx-5 sm:-mx-8 lg:-mx-12">
               <div
                 className="flex gap-2.5 overflow-x-auto scrollbar-hide snap-x px-5 sm:px-8 lg:px-12 pb-1"
                 style={{ maskImage: "linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent)", WebkitMaskImage: "linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent)" }}
@@ -357,8 +375,8 @@ function Explore() {
                       haptic="selection"
                       className={`glass snap-start shrink-0 flex items-center gap-2 rounded-full pl-2.5 pr-3.5 h-10 ${isInterest ? 'text-[#9281f7]' : 'text-[#f0f0f0]'}`}
                     >
-                      <span className={`grid place-items-center h-6 w-6 rounded-full ${isInterest ? 'bg-[#9281f7]/15' : 'bg-white/5'}`}>
-                        <Icon className="w-[15px] h-[15px]" />
+                      <span className="grid h-6 w-6 place-items-center rounded-full bg-white/5">
+                        <Icon className="h-[15px] w-[15px] text-[#a1a4a5]" />
                       </span>
                       <span className="text-[13px] font-medium whitespace-nowrap">{name}</span>
                     </Pressable>
@@ -370,38 +388,44 @@ function Explore() {
 
           {/* ─── Search Results (replaces discover grid while searching) ─── */}
           {isSearching ? (
-            <div>
-              <div className="mb-6">
-                <h2 className="text-2xl font-bold text-[#ffffff]">Search Results</h2>
-                <p className="text-sm text-[#a1a4a5]">
+            <div className="pt-8">
+              <div className="mb-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h2 className="font-domaine text-[26px] font-medium leading-none text-white">Search results</h2>
+                <span className="text-[13px] text-[#a1a4a5]">
                   {filteredEvents.length} event{filteredEvents.length !== 1 ? 's' : ''} for &ldquo;{searchQuery}&rdquo;
-                </p>
+                </span>
               </div>
               {filteredEvents.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                   {filteredEvents.map(event => (
                     <EventCard key={event.id} event={event} />
                   ))}
                 </div>
               ) : (
-                <div className="glass-raised p-12 text-center">
-                  <Calendar className="w-10 h-10 text-[#a1a4a5] mx-auto mb-4" />
-                  <p className="text-[#a1a4a5] mb-1">No events match your search</p>
-                  <p className="text-xs text-[#a1a4a5]">Try a different title, place, or category</p>
+                <div className="nexus-glass-panel theme-blue rounded-[34px] p-12 text-center">
+                  <div className="nexus-glass-content">
+                    <Calendar className="mx-auto mb-4 h-10 w-10 text-[#a1a4a5]" />
+                    <p className="mb-1 text-[#f0f0f0]">No events match your search</p>
+                    <p className="text-[13px] text-[#a1a4a5]">Try a different title, place, or category</p>
+                  </div>
                 </div>
               )}
             </div>
           ) : (
-            <div className="space-y-8">
+            <div className="space-y-8 pt-8 sm:space-y-10">
 
-              {/* ─── Events for you (top grid) ─── */}
+              {/* ─── Picked for you (discovery grid — cards stay discrete objects) ─── */}
               {forYouEvents.length > 0 && (
                 <section>
+                  <div className="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <h2 className="font-domaine text-[22px] font-medium leading-none text-white sm:text-[26px]">Picked for you</h2>
+                    <span className="text-[13px] text-[#a1a4a5]">{forYouEvents.length} events</span>
+                  </div>
                   <motion.div
                     variants={staggerContainer}
                     initial="initial"
                     animate="animate"
-                    className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
+                    className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4"
                   >
                     {forYouEvents.map(event => (
                       <motion.div key={event.id} variants={staggerItem}>
@@ -412,171 +436,177 @@ function Explore() {
                 </section>
               )}
 
-              {/* ─── Two-column: University · Places ─── */}
-              <Reveal className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-                {/* At your university */}
-                <section className="glass-raised p-6 flex flex-col">
-                  <div className="flex items-center gap-2.5 mb-1">
-                    <div className="w-9 h-9 rounded-full flex items-center justify-center bg-[#9281f7]/15 text-[#9281f7]">
-                      <Building2 weight="duotone" className="w-5 h-5" />
-                    </div>
+              {/* ─── Your world — one hairline-divided instrument (landing ledger DNA) ─── */}
+              <Reveal>
+                <section className="nexus-glass-panel theme-blue rounded-[34px]">
+                  {/* Instrument header */}
+                  <div className="nexus-glass-content flex items-center justify-between gap-4 border-b border-white/[0.12] px-5 py-4 sm:px-7 sm:py-5">
                     <div>
-                      <h2 className="text-lg font-bold text-[#ffffff] leading-tight">At your university</h2>
-                      <p className="text-xs text-[#a1a4a5]">
-                        {campusLabel ? `Events for ${campusDomain}` : 'Events at your campus'}
-                      </p>
+                      <h2 className="font-domaine text-[20px] font-medium leading-none text-white sm:text-[22px]">Your world</h2>
+                      <p className="mt-1.5 text-[13px] text-[#a1a4a5]">Campus, cities, and the communities you keep</p>
+                    </div>
+                    <div className="hidden shrink-0 items-center gap-2 rounded-full border border-white/[0.16] bg-black/[0.24] px-3 py-1.5 text-[13px] text-[#f0f0f0] sm:flex">
+                      <span className="h-2 w-2 rounded-full bg-[#3ad389]" />
+                      Around you
                     </div>
                   </div>
 
-                  <div className="mt-4 flex-1">
-                    {!campusDomain ? (
-                      <div className="h-full flex flex-col items-center justify-center text-center py-8">
-                        <GraduationCap className="w-8 h-8 text-[#a1a4a5] mb-3" />
-                        <p className="text-sm text-[#a1a4a5] mb-1">Sign in with your campus email</p>
-                        <p className="text-xs text-[#6e727a]">We&rsquo;ll surface events exclusive to your university here.</p>
+                  {/* Divided cells: hairlines come from gap-px over a light bg */}
+                  <div className="nexus-glass-content grid gap-px bg-white/10 lg:grid-cols-12">
+
+                    {/* At your university */}
+                    <div className="nexus-glass-cell p-5 sm:p-7 lg:col-span-7">
+                      <div className="flex items-center gap-2.5">
+                        <div className="grid h-9 w-9 place-items-center rounded-full bg-white/5 text-[#a1a4a5]">
+                          <Building2 weight="duotone" className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <h3 className="text-[15px] font-semibold leading-tight text-white">At your university</h3>
+                          <p className="text-[13px] text-[#a1a4a5]">
+                            {campusLabel ? `Events for ${campusDomain}` : 'Events at your campus'}
+                          </p>
+                        </div>
                       </div>
-                    ) : campusEvents.length === 0 ? (
-                      <div className="h-full flex flex-col items-center justify-center text-center py-8">
-                        <Calendar className="w-8 h-8 text-[#a1a4a5] mb-3" />
-                        <p className="text-sm text-[#a1a4a5] mb-1">No campus events yet</p>
-                        <p className="text-xs text-[#6e727a]">Events restricted to {campusDomain} will show up here.</p>
+
+                      <div className="mt-5">
+                        {!campusDomain ? (
+                          <EmptyState icon={GraduationCap} title="Sign in with your campus email" body="We’ll surface events exclusive to your university here." />
+                        ) : campusEvents.length === 0 ? (
+                          <EmptyState icon={Calendar} title="No campus events yet" body={`Events restricted to ${campusDomain} will show up here.`} />
+                        ) : (
+                          <div className="divide-y divide-white/10">
+                            {campusEvents.map(event => (
+                              <Pressable
+                                key={event.id}
+                                onClick={() => navigate(`/event/${event.id}`)}
+                                pressScale={0.99}
+                                className="flex w-full items-center gap-3 py-3 text-left first:pt-0 last:pb-0"
+                              >
+                                <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-[13px] bg-[#0b0e14]">
+                                  {event.image_url ? (
+                                    <img
+                                      src={event.image_url.startsWith('http') ? event.image_url : supabase.storage.from('event-images').getPublicUrl(event.image_url).data.publicUrl}
+                                      alt=""
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    <Calendar className="h-5 w-5 text-[#a1a4a5]" />
+                                  )}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="line-clamp-1 text-[15px] font-medium text-[#f0f0f0]">{event.title}</p>
+                                  <p className="line-clamp-1 text-[13px] text-[#a1a4a5]">
+                                    {new Date(event.start_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                                    {event.location ? ` · ${event.location}` : ''}
+                                  </p>
+                                </div>
+                                <ArrowRight className="h-4 w-4 shrink-0 text-[#a1a4a5]" />
+                              </Pressable>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    ) : (
-                      <div className="space-y-3">
-                        {campusEvents.map(event => (
-                          <Pressable
-                            key={event.id}
-                            onClick={() => navigate(`/event/${event.id}`)}
-                            pressScale={0.98}
-                            className="glass-interactive w-full flex items-center gap-3 rounded-xl p-2.5 text-left"
-                          >
-                            <div className="w-14 h-14 rounded-lg overflow-hidden bg-[#0b0e14] flex items-center justify-center shrink-0">
-                              {event.image_url ? (
-                                <img
-                                  src={event.image_url.startsWith('http') ? event.image_url : supabase.storage.from('event-images').getPublicUrl(event.image_url).data.publicUrl}
-                                  alt=""
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <Calendar className="w-5 h-5 text-[#a1a4a5]" />
-                              )}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="text-sm font-semibold text-[#f0f0f0] line-clamp-1">{event.title}</p>
-                              <p className="text-xs text-[#a1a4a5] line-clamp-1">
-                                {new Date(event.start_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                                {event.location ? ` · ${event.location}` : ''}
-                              </p>
-                            </div>
-                            <ArrowRight className="w-4 h-4 text-[#a1a4a5] shrink-0" />
-                          </Pressable>
-                        ))}
+                    </div>
+
+                    {/* Browse by place */}
+                    <div className="nexus-glass-cell p-5 sm:p-7 lg:col-span-5">
+                      <div className="flex items-center gap-2.5">
+                        <div className="grid h-9 w-9 place-items-center rounded-full bg-white/5 text-[#a1a4a5]">
+                          <MapPin weight="duotone" className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <h3 className="text-[15px] font-semibold leading-tight text-white">Browse by place</h3>
+                          <p className="text-[13px] text-[#a1a4a5]">Discover events city by city</p>
+                        </div>
                       </div>
-                    )}
+
+                      <div className="mt-5">
+                        {cities.length === 0 ? (
+                          <EmptyState icon={MapPin} title="Cities appear as events are added" />
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2">
+                            {cities.map(({ name, count }) => (
+                              <Pressable
+                                key={name}
+                                onClick={() => setSearchQuery(name)}
+                                className="glass-interactive flex aspect-[16/10] flex-col justify-between rounded-[13px] p-3 text-left"
+                              >
+                                <MapPin weight="fill" className="h-4 w-4 text-[#a1a4a5]" />
+                                <div>
+                                  <p className="line-clamp-1 text-[14px] font-semibold text-[#f0f0f0]">{name}</p>
+                                  <p className="text-[11px] text-[#a1a4a5]">{count} event{count !== 1 ? 's' : ''}</p>
+                                </div>
+                              </Pressable>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Your nexus */}
+                    <div className="nexus-glass-cell p-5 sm:p-7 lg:col-span-12">
+                      <div className="mb-5 flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                          <div className="grid h-9 w-9 place-items-center rounded-full bg-white/5 text-[#a1a4a5]">
+                            <Compass weight="duotone" className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <h3 className="text-[15px] font-semibold leading-tight text-white">Your nexus</h3>
+                            <p className="text-[13px] text-[#a1a4a5]">Communities you’re part of</p>
+                          </div>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          onClick={() => navigate('/nexus/create')}
+                          className="gap-1.5 bg-transparent text-[13px] text-[#a1a4a5] hover:bg-transparent hover:text-[#f0f0f0]"
+                        >
+                          <Plus className="h-4 w-4" /> New
+                        </Button>
+                      </div>
+
+                      {isLoadingNexuses ? (
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                          {Array.from({ length: 3 }).map((_, i) => (
+                            <Skeleton key={i} className="h-[76px] w-full rounded-[13px] bg-white/5" />
+                          ))}
+                        </div>
+                      ) : myNexuses.length === 0 ? (
+                        <div className="py-8 text-center">
+                          <Users weight="duotone" className="mx-auto mb-3 h-9 w-9 text-[#a1a4a5]" />
+                          <p className="mb-1 text-[15px] text-[#f0f0f0]">You haven’t joined any communities yet</p>
+                          <p className="mb-4 text-[13px] text-[#a1a4a5]">Create a Nexus to host events and gather your people.</p>
+                          <Button variant="liquidGlass" onClick={() => navigate('/nexus/create')} className="gap-1.5">
+                            <Plus className="h-4 w-4" /> Create a Nexus
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                          {myNexuses.map(nexus => (
+                            <Pressable
+                              key={nexus.id}
+                              onClick={() => navigate(`/nexus/${nexus.slug}`)}
+                              pressScale={0.99}
+                              className="glass-interactive flex items-center gap-3 rounded-[13px] p-3 text-left"
+                            >
+                              <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-[12px] bg-[#0b0e14]">
+                                {nexus.avatarUrl ? (
+                                  <img src={nexus.avatarUrl} alt="" className="h-full w-full object-cover" />
+                                ) : (
+                                  <span className="text-lg font-bold text-[#9281f7]">{nexus.name.charAt(0).toUpperCase()}</span>
+                                )}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="line-clamp-1 text-[15px] font-semibold text-[#f0f0f0]">{nexus.name}</p>
+                                <p className="line-clamp-1 text-[13px] text-[#a1a4a5]">{nexus.description || `@${nexus.slug}`}</p>
+                              </div>
+                              <ArrowRight className="h-4 w-4 shrink-0 text-[#a1a4a5]" />
+                            </Pressable>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </section>
-
-                {/* Browse by place */}
-                <section className="glass-raised p-6 flex flex-col">
-                  <div className="flex items-center gap-2.5 mb-1">
-                    <div className="w-9 h-9 rounded-full flex items-center justify-center bg-[#3b9eff]/15 text-[#3b9eff]">
-                      <MapPin weight="duotone" className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-bold text-[#ffffff] leading-tight">Browse by place</h2>
-                      <p className="text-xs text-[#a1a4a5]">Discover events city by city</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex-1">
-                    {cities.length === 0 ? (
-                      <div className="h-full flex flex-col items-center justify-center text-center py-8">
-                        <MapPin className="w-8 h-8 text-[#a1a4a5] mb-3" />
-                        <p className="text-sm text-[#a1a4a5]">Cities appear as events are added</p>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                        {cities.map(({ name, count }) => (
-                          <Pressable
-                            key={name}
-                            onClick={() => setSearchQuery(name)}
-                            className="glass-interactive rounded-xl p-3 text-left aspect-[4/3] flex flex-col justify-between"
-                          >
-                            <MapPin weight="fill" className="w-4 h-4 text-[#3b9eff]" />
-                            <div>
-                              <p className="text-sm font-semibold text-[#f0f0f0] line-clamp-1">{name}</p>
-                              <p className="text-[11px] text-[#a1a4a5]">{count} event{count !== 1 ? 's' : ''}</p>
-                            </div>
-                          </Pressable>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </section>
-              </Reveal>
-
-              {/* ─── Your nexus ─── */}
-              <Reveal className="glass-raised p-6">
-                <div className="flex items-center justify-between mb-5">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-full flex items-center justify-center bg-[#3ad389]/15 text-[#3ad389]">
-                      <Compass weight="duotone" className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-bold text-[#ffffff] leading-tight">Your nexus</h2>
-                      <p className="text-xs text-[#a1a4a5]">Communities you&rsquo;re part of</p>
-                    </div>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    onClick={() => navigate('/nexus/create')}
-                    className="text-sm text-[#a1a4a5] hover:text-[#f0f0f0] bg-transparent hover:bg-transparent gap-1.5"
-                  >
-                    <Plus className="w-4 h-4" /> New
-                  </Button>
-                </div>
-
-                {isLoadingNexuses ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {Array.from({ length: 3 }).map((_, i) => (
-                      <Skeleton key={i} className="h-24 w-full rounded-2xl bg-[#292d30]" />
-                    ))}
-                  </div>
-                ) : myNexuses.length === 0 ? (
-                  <div className="text-center py-10">
-                    <Users weight="duotone" className="w-10 h-10 text-[#a1a4a5] mx-auto mb-4" />
-                    <p className="text-[#a1a4a5] mb-1">You haven&rsquo;t joined any communities yet</p>
-                    <p className="text-xs text-[#6e727a] mb-4">Create a Nexus to host events and gather your people.</p>
-                    <Button variant="liquidGlass" onClick={() => navigate('/nexus/create')} className="gap-1.5">
-                      <Plus className="w-4 h-4" /> Create a Nexus
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {myNexuses.map(nexus => (
-                      <Pressable
-                        key={nexus.id}
-                        onClick={() => navigate(`/nexus/${nexus.slug}`)}
-                        pressScale={0.98}
-                        className="glass-interactive rounded-2xl p-4 text-left flex items-center gap-3"
-                      >
-                        <div className="w-12 h-12 rounded-xl overflow-hidden bg-[#0b0e14] flex items-center justify-center shrink-0">
-                          {nexus.avatarUrl ? (
-                            <img src={nexus.avatarUrl} alt="" className="w-full h-full object-cover" />
-                          ) : (
-                            <span className="text-lg font-bold text-[#9281f7]">{nexus.name.charAt(0).toUpperCase()}</span>
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-[#f0f0f0] line-clamp-1">{nexus.name}</p>
-                          <p className="text-xs text-[#a1a4a5] line-clamp-1">{nexus.description || `@${nexus.slug}`}</p>
-                        </div>
-                        <ArrowRight className="w-4 h-4 text-[#a1a4a5] shrink-0" />
-                      </Pressable>
-                    ))}
-                  </div>
-                )}
               </Reveal>
 
             </div>
