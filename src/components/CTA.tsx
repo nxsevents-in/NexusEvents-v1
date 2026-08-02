@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, Sparkles } from "@/lib/icons";
 import { useNavigate } from "react-router-dom";
 
 export const CTA = () => {

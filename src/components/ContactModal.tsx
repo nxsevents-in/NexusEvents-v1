@@ -3,7 +3,7 @@ import { useHaptics } from '@/hooks/useHaptics';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from '@/components/ui/drawer';
-import { MessageCircle, Mail, Phone, ExternalLink, Copy, X } from 'lucide-react';
+import { MessageCircle, Mail, Phone, ExternalLink, Copy, X } from '@/lib/icons';
 import { useToast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
 

@@ -2,7 +2,7 @@ import React from 'react';
 import { useHaptics } from '@/hooks/useHaptics';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { CheckCircle2, ExternalLink } from 'lucide-react';
+import { CheckCircle2, ExternalLink } from '@/lib/icons';
 
 interface EndingMessageDialogProps {
   open: boolean;

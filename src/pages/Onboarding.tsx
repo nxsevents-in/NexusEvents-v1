@@ -26,7 +26,7 @@ import {
   Trophy,
   Cpu,
   Plane,
-} from "lucide-react";
+} from "@/lib/icons";
 import { saveUserInterests } from "@/utils/userInterests";
 import {
   getOnboardingState,

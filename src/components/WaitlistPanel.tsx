@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { NotificationService } from "@/utils/notificationService";
-import { Clock, Users, CheckCircle2, X, Loader2 } from "lucide-react";
+import { Clock, Users, CheckCircle2, X, Loader2 } from "@/lib/icons";
 import {
   fetchMyEntry,
   fetchMyPosition,

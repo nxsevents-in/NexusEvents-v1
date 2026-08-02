@@ -2,7 +2,7 @@ import React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Users, Clock, Calendar, TrendingUp, Info, Ticket, CheckCircle, XCircle } from 'lucide-react';
+import { Users, Clock, Calendar, TrendingUp, Info, Ticket, CheckCircle, XCircle } from '@/lib/icons';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useHaptics } from '@/hooks/useHaptics';

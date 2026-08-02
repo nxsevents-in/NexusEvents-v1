@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Loader } from '@/components/ui/loader';
-import { Download, ShieldAlert, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Download, ShieldAlert, ChevronLeft, ChevronRight } from '@/lib/icons';
 import { toPng } from 'html-to-image';
 import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 

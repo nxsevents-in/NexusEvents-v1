@@ -11,7 +11,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import {
   QrCode, Upload, CheckCircle, XCircle, AlertTriangle, AlertCircle, Copy, Check,
   ArrowLeft, Users, X, ImageIcon, Smartphone, Info, Ticket, Tag, Clock
-} from 'lucide-react';
+} from '@/lib/icons';
 import { Loader } from '@/components/ui/loader';
 import { useToast } from '@/components/ui/use-toast';
 import { processPaymentScreenshot } from '@/utils/upiPayment';

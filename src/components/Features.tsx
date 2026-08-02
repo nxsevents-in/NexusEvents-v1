@@ -1,6 +1,6 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Calendar, CreditCard, Users, BarChart3, Video, Globe, Smartphone, Shield, Zap } from "lucide-react";
+import { Calendar, CreditCard, Users, BarChart3, Video, Globe, Smartphone, Shield, Zap } from "@/lib/icons";
 
 const features = [{
   icon: Calendar,

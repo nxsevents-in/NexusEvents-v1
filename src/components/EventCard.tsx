@@ -1,7 +1,8 @@
 import React from "react"
 import { useNavigate } from "react-router-dom"
-import { Calendar, MapPin, Monitor } from "lucide-react"
+import { Calendar, MapPin, Monitor } from "@/lib/icons"
 import { supabase } from "@/integrations/supabase/client"
+import { useHaptics } from "@/hooks/useHaptics"
 
 export interface EventCardEvent {
   id: string
@@ -66,19 +67,22 @@ function imgSrc(event: EventCardEvent): string | null {
 
 export function EventCard({ event, mobileLayout = 'grid' }: EventCardProps) {
   const navigate = useNavigate()
+  const haptics = useHaptics()
   const cap = getCap(event)
   const src = imgSrc(event)
   const label = fmtPrice(event.ticket_price ?? 0, event.is_free ?? true)
   const free = label === "Free"
+
+  const open = () => { haptics.tap(); navigate(`/event/${event.id}`) }
 
   return (
     <div
       role="button"
       tabIndex={0}
       aria-label={`${event.title} on ${fmtDate(event.start_date)}`}
-      className="group cursor-pointer event-card-glass overflow-hidden hover:border-[#ffffff]/20 transition-colors duration-200"
-      onClick={() => navigate(`/event/${event.id}`)}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/event/${event.id}`) } }}
+      className="group cursor-pointer event-card-glass overflow-hidden hover:border-[#ffffff]/20 transition-[transform,border-color] duration-200 will-change-transform active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
+      onClick={open}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() } }}
     >
       {/* mobile list */}
       <div className="md:hidden">

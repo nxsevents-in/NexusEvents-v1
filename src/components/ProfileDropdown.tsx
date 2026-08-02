@@ -15,7 +15,7 @@ import {
   User,
   ShieldCheck,
   HelpCircle
-} from "lucide-react";
+} from "@/lib/icons";
 import { ProfileImage } from "./ProfileImage";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";

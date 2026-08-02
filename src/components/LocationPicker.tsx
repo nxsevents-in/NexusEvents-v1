@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { APIProvider, Map, AdvancedMarker, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Button } from "@/components/ui/button";
-import { X, MapPin, Search } from "lucide-react";
+import { X, MapPin, Search } from "@/lib/icons";
 
 interface LocationPickerProps {
   isOpen: boolean;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Clock, Mic, Coffee, CalendarClock, CheckCircle2 } from "lucide-react";
+import { Clock, Mic, Coffee, CalendarClock, CheckCircle2 } from "@/lib/icons";
 import {
   fetchTimeline,
   sortTimeline,

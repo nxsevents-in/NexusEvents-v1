@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { supabase } from "@/integrations/supabase/client"
 import { useToast } from "@/components/ui/use-toast"
-import { Search, MapPin, Calendar, Palette, Briefcase, GraduationCap, Music, Baby, Utensils, Gamepad2, Sparkles, Users, Trophy, Cpu, Plane, X as XIcon, Building2, ArrowRight, Plus, Compass } from "lucide-react"
+import { Search, MapPin, Calendar, Palette, Briefcase, GraduationCap, Music, Baby, Utensils, Gamepad2, Sparkles, Users, Trophy, Cpu, Plane, X as XIcon, Building2, ArrowRight, Plus, Compass } from "@/lib/icons"
 import ShaderGradientStationary from '@/components/ShaderGradientStationary'
 import EventTicketView from '@/components/EventTicketView'
 import { User as UserType } from "@supabase/supabase-js"
@@ -15,6 +15,9 @@ import { useAnnouncementBar } from "@/hooks/useAnnouncementBar"
 import { Loader } from "@/components/ui/loader"
 import { EventCard } from "@/components/EventCard"
 import { fetchMyNexuses, type Nexus } from "@/utils/nexusRepository"
+import { Pressable, Reveal } from "@/components/ui/motion-primitives"
+import { motion } from "motion/react"
+import { staggerContainer, staggerItem } from "@/lib/motion"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -306,33 +309,64 @@ function Explore() {
         <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12">
 
           {/* ─── Header ─── */}
-          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6 sm:mb-8">
             <div>
-              <h1 className="text-3xl sm:text-4xl font-bold text-[#ffffff] tracking-tight">Events for you</h1>
-              <p className="text-sm text-[#a1a4a5] mt-1">Discover what&rsquo;s happening around you and across your communities.</p>
+              <h1 className="text-[1.75rem] leading-[1.05] sm:text-4xl font-bold text-[#ffffff] tracking-[-0.02em]">Events for you</h1>
+              <p className="text-sm text-[#a1a4a5] mt-1.5">Discover what&rsquo;s happening around you and across your communities.</p>
             </div>
+            {/* Search: full-width, comfortable 44px touch target on mobile */}
             <div className="relative w-full sm:w-80">
               <label htmlFor="explore-search" className="sr-only">Search events</label>
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#a1a4a5] pointer-events-none" />
+              <Search weight="bold" className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-[#a1a4a5] pointer-events-none" />
               <Input
                 id="explore-search"
                 type="search"
                 placeholder="Search events, places, categories…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="glass-input pl-10 pr-9 py-2.5 w-full text-[#f0f0f0] placeholder:text-[#a1a4a5] text-sm border-0"
+                className="glass-input h-12 sm:h-11 pl-11 pr-10 w-full text-[#f0f0f0] placeholder:text-[#a1a4a5] text-[15px] sm:text-sm border-0"
               />
               {searchQuery && (
-                <button
+                <Pressable
                   onClick={() => setSearchQuery("")}
                   aria-label="Clear search"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#a1a4a5] hover:text-[#f0f0f0]"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 grid h-7 w-7 place-items-center rounded-full text-[#a1a4a5] hover:text-[#f0f0f0]"
                 >
                   <XIcon className="w-4 h-4" />
-                </button>
+                </Pressable>
               )}
             </div>
           </div>
+
+          {/* ─── Category rail — primary mobile discovery, sits right under search.
+                 Horizontal snap scroll with a scroll-edge fade so it reads as
+                 floating chrome, not a hard-cut strip. ─── */}
+          {!isSearching && (
+            <div className="mb-7 -mx-5 sm:-mx-8 lg:-mx-12">
+              <div
+                className="flex gap-2.5 overflow-x-auto scrollbar-hide snap-x px-5 sm:px-8 lg:px-12 pb-1"
+                style={{ maskImage: "linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent)", WebkitMaskImage: "linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent)" }}
+              >
+                {CATEGORIES.map((name) => {
+                  const Icon = CATEGORY_ICONS[name]
+                  const isInterest = userInterests.includes(name)
+                  return (
+                    <Pressable
+                      key={name}
+                      onClick={() => navigate(`/category/${encodeURIComponent(name)}`)}
+                      haptic="selection"
+                      className={`glass snap-start shrink-0 flex items-center gap-2 rounded-full pl-2.5 pr-3.5 h-10 ${isInterest ? 'text-[#9281f7]' : 'text-[#f0f0f0]'}`}
+                    >
+                      <span className={`grid place-items-center h-6 w-6 rounded-full ${isInterest ? 'bg-[#9281f7]/15' : 'bg-white/5'}`}>
+                        <Icon className="w-[15px] h-[15px]" />
+                      </span>
+                      <span className="text-[13px] font-medium whitespace-nowrap">{name}</span>
+                    </Pressable>
+                  )
+                })}
+              </div>
+            </div>
+          )}
 
           {/* ─── Search Results (replaces discover grid while searching) ─── */}
           {isSearching ? (
@@ -363,22 +397,29 @@ function Explore() {
               {/* ─── Events for you (top grid) ─── */}
               {forYouEvents.length > 0 && (
                 <section>
-                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                  <motion.div
+                    variants={staggerContainer}
+                    initial="initial"
+                    animate="animate"
+                    className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
+                  >
                     {forYouEvents.map(event => (
-                      <EventCard key={event.id} event={event} />
+                      <motion.div key={event.id} variants={staggerItem}>
+                        <EventCard event={event} />
+                      </motion.div>
                     ))}
-                  </div>
+                  </motion.div>
                 </section>
               )}
 
               {/* ─── Two-column: University · Places ─── */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Reveal className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
                 {/* At your university */}
                 <section className="glass-raised p-6 flex flex-col">
                   <div className="flex items-center gap-2.5 mb-1">
                     <div className="w-9 h-9 rounded-full flex items-center justify-center bg-[#9281f7]/15 text-[#9281f7]">
-                      <Building2 className="w-5 h-5" />
+                      <Building2 weight="duotone" className="w-5 h-5" />
                     </div>
                     <div>
                       <h2 className="text-lg font-bold text-[#ffffff] leading-tight">At your university</h2>
@@ -404,9 +445,10 @@ function Explore() {
                     ) : (
                       <div className="space-y-3">
                         {campusEvents.map(event => (
-                          <button
+                          <Pressable
                             key={event.id}
                             onClick={() => navigate(`/event/${event.id}`)}
+                            pressScale={0.98}
                             className="glass-interactive w-full flex items-center gap-3 rounded-xl p-2.5 text-left"
                           >
                             <div className="w-14 h-14 rounded-lg overflow-hidden bg-[#0b0e14] flex items-center justify-center shrink-0">
@@ -428,7 +470,7 @@ function Explore() {
                               </p>
                             </div>
                             <ArrowRight className="w-4 h-4 text-[#a1a4a5] shrink-0" />
-                          </button>
+                          </Pressable>
                         ))}
                       </div>
                     )}
@@ -439,7 +481,7 @@ function Explore() {
                 <section className="glass-raised p-6 flex flex-col">
                   <div className="flex items-center gap-2.5 mb-1">
                     <div className="w-9 h-9 rounded-full flex items-center justify-center bg-[#3b9eff]/15 text-[#3b9eff]">
-                      <MapPin className="w-5 h-5" />
+                      <MapPin weight="duotone" className="w-5 h-5" />
                     </div>
                     <div>
                       <h2 className="text-lg font-bold text-[#ffffff] leading-tight">Browse by place</h2>
@@ -456,30 +498,30 @@ function Explore() {
                     ) : (
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         {cities.map(({ name, count }) => (
-                          <button
+                          <Pressable
                             key={name}
                             onClick={() => setSearchQuery(name)}
                             className="glass-interactive rounded-xl p-3 text-left aspect-[4/3] flex flex-col justify-between"
                           >
-                            <MapPin className="w-4 h-4 text-[#3b9eff]" />
+                            <MapPin weight="fill" className="w-4 h-4 text-[#3b9eff]" />
                             <div>
                               <p className="text-sm font-semibold text-[#f0f0f0] line-clamp-1">{name}</p>
                               <p className="text-[11px] text-[#a1a4a5]">{count} event{count !== 1 ? 's' : ''}</p>
                             </div>
-                          </button>
+                          </Pressable>
                         ))}
                       </div>
                     )}
                   </div>
                 </section>
-              </div>
+              </Reveal>
 
               {/* ─── Your nexus ─── */}
-              <section className="glass-raised p-6">
+              <Reveal className="glass-raised p-6">
                 <div className="flex items-center justify-between mb-5">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-full flex items-center justify-center bg-[#3ad389]/15 text-[#3ad389]">
-                      <Compass className="w-5 h-5" />
+                      <Compass weight="duotone" className="w-5 h-5" />
                     </div>
                     <div>
                       <h2 className="text-lg font-bold text-[#ffffff] leading-tight">Your nexus</h2>
@@ -503,7 +545,7 @@ function Explore() {
                   </div>
                 ) : myNexuses.length === 0 ? (
                   <div className="text-center py-10">
-                    <Users className="w-10 h-10 text-[#a1a4a5] mx-auto mb-4" />
+                    <Users weight="duotone" className="w-10 h-10 text-[#a1a4a5] mx-auto mb-4" />
                     <p className="text-[#a1a4a5] mb-1">You haven&rsquo;t joined any communities yet</p>
                     <p className="text-xs text-[#6e727a] mb-4">Create a Nexus to host events and gather your people.</p>
                     <Button variant="liquidGlass" onClick={() => navigate('/nexus/create')} className="gap-1.5">
@@ -513,9 +555,10 @@ function Explore() {
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {myNexuses.map(nexus => (
-                      <button
+                      <Pressable
                         key={nexus.id}
                         onClick={() => navigate(`/nexus/${nexus.slug}`)}
+                        pressScale={0.98}
                         className="glass-interactive rounded-2xl p-4 text-left flex items-center gap-3"
                       >
                         <div className="w-12 h-12 rounded-xl overflow-hidden bg-[#0b0e14] flex items-center justify-center shrink-0">
@@ -530,37 +573,11 @@ function Explore() {
                           <p className="text-xs text-[#a1a4a5] line-clamp-1">{nexus.description || `@${nexus.slug}`}</p>
                         </div>
                         <ArrowRight className="w-4 h-4 text-[#a1a4a5] shrink-0" />
-                      </button>
+                      </Pressable>
                     ))}
                   </div>
                 )}
-              </section>
-
-              {/* ─── Browse by Interests ─── */}
-              <section>
-                <div className="mb-4">
-                  <h2 className="text-lg font-bold text-[#ffffff]">Browse by interests</h2>
-                  <p className="text-xs text-[#a1a4a5]">Explore events in your favorite categories</p>
-                </div>
-                <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide snap-x snap-mandatory -mx-5 px-5 sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12">
-                  {CATEGORIES.map((name) => {
-                    const Icon = CATEGORY_ICONS[name]
-                    const isInterest = userInterests.includes(name)
-                    return (
-                      <button
-                        key={name}
-                        onClick={() => navigate(`/category/${encodeURIComponent(name)}`)}
-                        className="glass-interactive snap-start shrink-0 w-[132px] rounded-2xl p-4 text-center"
-                      >
-                        <div className={`w-10 h-10 flex items-center justify-center mx-auto mb-3 rounded-lg ${isInterest ? 'bg-[#9281f7]/15' : ''} text-[#9281f7]`}>
-                          <Icon className="w-6 h-6" />
-                        </div>
-                        <h3 className="text-sm text-[#f0f0f0]">{name}</h3>
-                      </button>
-                    )
-                  })}
-                </div>
-              </section>
+              </Reveal>
 
             </div>
           )}

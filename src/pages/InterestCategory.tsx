@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getStoragePublicUrl } from "@/utils/supabaseUrl";
 import { useToast } from "@/components/ui/use-toast";
 import ShaderGradientStationary from '@/components/ShaderGradientStationary'
-import { ArrowLeft, Calendar, MapPin, Monitor, Palette, Briefcase, GraduationCap, Music, Baby, Utensils, Gamepad2, Sparkles, Users, Trophy, Cpu, Plane, Search } from "lucide-react";
+import { ArrowLeft, Calendar, MapPin, Monitor, Palette, Briefcase, GraduationCap, Music, Baby, Utensils, Gamepad2, Sparkles, Users, Trophy, Cpu, Plane, Search } from "@/lib/icons";
 import { User as UserType } from "@supabase/supabase-js";
 import { useHaptics } from '@/hooks/useHaptics';
 import { Input } from "@/components/ui/input";

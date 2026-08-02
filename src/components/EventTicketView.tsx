@@ -9,7 +9,7 @@ import html2canvas from 'html2canvas';
 import { downloadAppleWalletPass } from '@/utils/appleWallet';
 import { createSamsungWalletCdataToken } from '@/utils/samsungWallet';
 import { addToGoogleWallet } from '@/utils/googleWallet';
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from '@/lib/icons';
 import { useToast } from '@/components/ui/use-toast';
 
 interface EventTicketViewProps {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bell, X, CheckCircle, AlertCircle, Info, Clock, Check } from 'lucide-react';
+import { Bell, X, CheckCircle, AlertCircle, Info, Clock, Check } from '@/lib/icons';
 import { useToast } from '@/components/ui/use-toast';
 import { useNotificationsContext } from '@/contexts/NotificationsContext';
 import { useNavigate } from 'react-router-dom';

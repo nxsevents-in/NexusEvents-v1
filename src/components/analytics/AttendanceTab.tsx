@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar } from 'lucide-react';
+import { Calendar } from '@/lib/icons';
 import { format, parseISO, differenceInDays, differenceInHours } from 'date-fns';
 
 interface AttendanceTabProps {

@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/use-toast";
-import { Plus, Trash2, GripVertical, Settings } from "lucide-react";
+import { Plus, Trash2, GripVertical, Settings } from "@/lib/icons";
 import {
   DndContext,
   closestCenter,

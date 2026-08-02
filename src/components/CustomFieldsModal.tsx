@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Loader2, Settings, Info } from "lucide-react";
+import { Loader2, Settings, Info } from "@/lib/icons";
 import { Loader } from "@/components/ui/loader";
 
 interface CustomField {

@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/components/ui/use-toast";
-import { Plus, Trash2, GripVertical, Clock, Mic, Coffee, CalendarClock, Loader2 } from "lucide-react";
+import { Plus, Trash2, GripVertical, Clock, Mic, Coffee, CalendarClock, Loader2 } from "@/lib/icons";
 import {
   DndContext,
   closestCenter,

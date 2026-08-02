@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, MessageCircle, Minimize2 } from 'lucide-react';
+import { Search, MessageCircle, Minimize2 } from '@/lib/icons';
 import { useHaptics } from '../hooks/useHaptics';
 import { getHelpArticles, searchHelpArticles, getHelpCategories, type HelpArticle } from '../utils/helpArticles';
 import { Header } from '../components/Header';

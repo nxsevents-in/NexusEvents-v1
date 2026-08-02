@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { 
   Palette, Briefcase, GraduationCap, Music, Baby, Utensils, 
   Gamepad2, Sparkles, Users, Trophy, Cpu, Plane, Check, ArrowRight
-} from 'lucide-react';
+} from '@/lib/icons';
 import { Loader } from '@/components/ui/loader';
 
 interface InterestsEditorProps {

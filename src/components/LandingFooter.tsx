@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp } from "@/lib/icons";
 
 const ShaderGradientFooterVisual = lazy(() => import("@/components/ShaderGradientFooterVisual"));
 

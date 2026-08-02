@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { X, Download } from 'lucide-react';
+import { X, Download } from '@/lib/icons';
 import { Loader } from '@/components/ui/loader';
 
 interface ImageViewerModalProps {

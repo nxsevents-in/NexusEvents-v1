@@ -69,7 +69,7 @@ import {
   Trophy,
   Files,
   Tag
-} from 'lucide-react';
+} from '@/lib/icons';
 import { Textarea } from '@/components/ui/textarea';
 import TimelineManager from '@/components/TimelineManager';
 import WaitlistManager from '@/components/WaitlistManager';

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Loader2, MailCheck } from "lucide-react"
+import { Loader2, MailCheck } from "@/lib/icons"
 import {
   Dialog,
   DialogContent,

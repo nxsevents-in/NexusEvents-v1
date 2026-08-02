@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { getStoragePublicUrl } from "@/utils/supabaseUrl";
 import { useToast } from "@/components/ui/use-toast";
-import { Search, Bell, User, Calendar, Settings, LogOut, MapPin } from "lucide-react";
+import { Search, Bell, User, Calendar, Settings, LogOut, MapPin } from "@/lib/icons";
 import { User as UserType } from "@supabase/supabase-js";
 import { ProfileImage } from "@/components/ProfileImage";
 import { useHaptics } from "@/hooks/useHaptics";

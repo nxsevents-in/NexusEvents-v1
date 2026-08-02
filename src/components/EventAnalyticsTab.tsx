@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Download, Share2, Printer, BarChart4 } from 'lucide-react';
+import { Download, Share2, Printer, BarChart4 } from '@/lib/icons';
 import EventAnalytics from './EventAnalytics';
 
 interface EventAnalyticsTabProps {

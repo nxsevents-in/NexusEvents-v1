@@ -9,7 +9,7 @@ import {
   User, Mail, Globe, Heart, ArrowRight, Plus, X, Check, 
   Palette, Briefcase, GraduationCap, Music, Baby, Utensils, 
   Gamepad2, Sparkles, Users, Trophy, Cpu, Plane
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useHaptics } from '@/hooks/useHaptics';
 import { Loader } from '@/components/ui/loader';
 

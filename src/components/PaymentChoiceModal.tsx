@@ -1,7 +1,7 @@
 import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { CreditCard, Clock, Smartphone } from 'lucide-react';
+import { CreditCard, Clock, Smartphone } from '@/lib/icons';
 
 interface PaymentChoiceModalProps {
   isOpen: boolean;

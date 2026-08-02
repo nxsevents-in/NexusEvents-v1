@@ -18,6 +18,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
+  Share2,
+  CheckCircle,
   Search,
   Bell,
   User,
@@ -53,14 +55,14 @@ import {
   XCircle,
   ArrowUp,
   CircleOff
-} from "lucide-react";
+} from "@/lib/icons";
 import { User as UserType } from "@supabase/supabase-js";
 import { QRCodeSVG } from "qrcode.react";
 import { loadEventHosts } from "@/utils/hostManagement";
 import { CustomFieldsModal } from "@/components/CustomFieldsModal";
 import { notificationManager } from "@/utils/notifications";
 import { getEventCustomFields, saveCustomFieldResponses } from "@/utils/customFields";
-import * as LucideIcons from "lucide-react";
+import * as LucideIcons from "@/lib/icons";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/components/ui/use-toast";
 import { useNotificationsContext } from "@/contexts/NotificationsContext";
@@ -78,7 +80,7 @@ import { EndingMessageDialog } from "@/components/EndingMessageDialog";
 import { getStoragePublicUrl } from "@/utils/supabaseUrl";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
-import { LogIn } from "lucide-react";
+import { LogIn } from "@/lib/icons";
 import UPIPaymentModal from '@/components/UPIPaymentModal';
 import OfflinePaymentModal from '@/components/OfflinePaymentModal';
 import PaymentChoiceModal from '@/components/PaymentChoiceModal';
@@ -2669,8 +2671,8 @@ const EventDetails = () => {
       >
         {/* Header is now rendered globally in App.tsx */}
 
-        {/* Main Content */}
-        <div className="pt-safe lg:pt-safe-lg pb-6 lg:pb-8">
+        {/* Main Content (extra bottom room on mobile for the sticky Register bar) */}
+        <div className="pt-safe lg:pt-safe-lg pb-28 sm:pb-6 lg:pb-8">
           <div className="max-w-7xl mx-auto px-4 lg:px-6 xl:px-6">
             <div className="max-w-2xl mx-auto">
               {/* Back Button */}
@@ -4701,6 +4703,72 @@ const EventDetails = () => {
           </>
         )}
       </AnimatePresence>
+
+      {/* ─── Sticky mobile action bar — the conversion CTA lives on the bottom
+             edge on phones, glass over the scrolling content, safe-area aware.
+             Replaces the app tab bar on this focused page. ─── */}
+      {eventData && (
+        <motion.div
+          className="md:hidden fixed inset-x-0 bottom-0 z-40 glass-raised !rounded-b-none !rounded-t-[24px] px-4 pt-3"
+          style={{ paddingBottom: "max(env(safe-area-inset-bottom, 0px), 14px)" }}
+          initial={{ y: 96 }}
+          animate={{ y: 0 }}
+          transition={{ type: "spring", bounce: 0.18, duration: 0.35 }}
+        >
+          <div className="flex items-center gap-3">
+            {isRSVPed || registrationStep === "registered" ? (
+              <>
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <CheckCircle weight="fill" className="h-6 w-6 shrink-0 text-[#3ad389]" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold leading-tight text-white">You&rsquo;re going</p>
+                    <p className="truncate text-xs text-[#a1a4a5]">Your ticket is ready</p>
+                  </div>
+                </div>
+                <motion.button
+                  onClick={() => { triggerHapticFeedback(); navigate(`/ticket/${eventData.id}`); }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={{ type: "spring", bounce: 0, duration: 0.22 }}
+                  className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#3b9eff] px-5 py-3 text-sm font-semibold text-black touch-manipulation"
+                >
+                  <Ticket weight="fill" className="h-4 w-4" /> View ticket
+                </motion.button>
+              </>
+            ) : (
+              <>
+                <div className="min-w-0 flex-1">
+                  <p className="text-lg font-bold leading-none text-white">
+                    {isPaidEvent && eventData.ticket_price && Number(eventData.ticket_price) > 0
+                      ? `₹${eventData.ticket_price}`
+                      : "Free"}
+                  </p>
+                  <p className="mt-1 truncate text-xs text-[#a1a4a5]">
+                    {isPaidEvent && eventData.ticket_price ? "per ticket" : "No ticket cost"}
+                  </p>
+                </div>
+                <motion.button
+                  onClick={() => { triggerHapticFeedback(); handleShareEvent(); }}
+                  aria-label="Share event"
+                  whileTap={{ scale: 0.9 }}
+                  transition={{ type: "spring", bounce: 0, duration: 0.22 }}
+                  className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[#292d30] text-[#f0f0f0] touch-manipulation"
+                >
+                  <Share2 className="h-5 w-5" />
+                </motion.button>
+                <motion.button
+                  onClick={handleRSVP}
+                  disabled={!eventData}
+                  whileTap={{ scale: 0.96 }}
+                  transition={{ type: "spring", bounce: 0, duration: 0.22 }}
+                  className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#3b9eff] px-6 py-3.5 text-sm font-semibold text-black touch-manipulation disabled:opacity-50"
+                >
+                  {isPaidEvent && eventData.ticket_price ? "Register" : "Join free"}
+                </motion.button>
+              </>
+            )}
+          </div>
+        </motion.div>
+      )}
     </div>
   );
 };

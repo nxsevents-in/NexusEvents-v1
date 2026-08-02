@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Header } from '@/components/Header';
 import { User as UserType } from '@supabase/supabase-js';
-import { ArrowLeft, FileSpreadsheet, FileText, ChevronDown, Users, UserCheck, Loader2, Table2, Search, Filter, X, Calendar } from 'lucide-react';
+import { ArrowLeft, FileSpreadsheet, FileText, ChevronDown, Users, UserCheck, Loader2, Table2, Search, Filter, X, Calendar } from '@/lib/icons';
 import { toast } from 'sonner';
 import * as XLSX from 'xlsx';
 import {

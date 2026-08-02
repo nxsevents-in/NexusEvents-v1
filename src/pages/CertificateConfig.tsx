@@ -6,7 +6,7 @@ import { GlowSlider } from '@/components/ui/glow-slider';
 import { Loader } from '@/components/ui/loader';
 import { useToast } from '@/hooks/use-toast';
 import { toast } from '@/components/ui/use-toast';
-import { ArrowLeft, Image as ImageIcon, Trash2, ChevronDown, Eye, EyeOff, Download } from 'lucide-react';
+import { ArrowLeft, Image as ImageIcon, Trash2, ChevronDown, Eye, EyeOff, Download } from '@/lib/icons';
 import { Rnd } from 'react-rnd';
 import { toPng } from 'html-to-image';
 import { Switch } from '@/components/ui/switch';

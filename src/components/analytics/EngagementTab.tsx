@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Activity, Star, MessageCircle, Share2, ThumbsUp } from 'lucide-react';
+import { Activity, Star, MessageCircle, Share2, ThumbsUp } from '@/lib/icons';
 
 interface EngagementTabProps {
   data: {

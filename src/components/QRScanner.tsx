@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import QrScanner from 'qr-scanner';
 import { Button } from '@/components/ui/button';
-import { X, AlertCircle } from 'lucide-react';
+import { X, AlertCircle } from '@/lib/icons';
 import { Loader } from '@/components/ui/loader';
 
 interface QRScannerProps {

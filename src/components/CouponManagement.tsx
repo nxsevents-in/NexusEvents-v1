@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/components/ui/use-toast';
-import { Trash2, RefreshCw, MoreVertical, Edit2 } from 'lucide-react';
+import { Trash2, RefreshCw, MoreVertical, Edit2 } from '@/lib/icons';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useHaptics } from '@/hooks/useHaptics';
 import {

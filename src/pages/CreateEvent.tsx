@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerFooter, DrawerDescription } from "@/components/ui/drawer";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/components/ui/use-toast";
-import { MapPin, Calendar as CalendarIcon, Clock, Camera, Users, Ticket, TicketX, SlidersHorizontal, ArrowLeft, Sparkles, X } from "lucide-react";
+import { MapPin, Calendar as CalendarIcon, Clock, Camera, Users, Ticket, TicketX, SlidersHorizontal, ArrowLeft, Sparkles, X } from "@/lib/icons";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { User as UserType } from "@supabase/supabase-js";
 import { format } from "date-fns";
@@ -27,7 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import RichTextEditor from "@/components/RichTextEditor";
 import { Loader } from "@/components/ui/loader";
 import FeedbackFormBuilderModal from "@/components/FeedbackFormBuilderModal";
-import { Info } from "lucide-react";
+import { Info } from "@/lib/icons";
 import { normalizeSlug, validateSlug } from "@/utils/eventSlug";
 
 const CreateEvent = () => {

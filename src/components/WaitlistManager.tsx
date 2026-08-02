@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/components/ui/use-toast";
 import { NotificationService } from "@/utils/notificationService";
-import { Users, UserPlus, ArrowUpCircle, Trash2, Loader2 } from "lucide-react";
+import { Users, UserPlus, ArrowUpCircle, Trash2, Loader2 } from "@/lib/icons";
 import {
   fetchWaitlist,
   fetchWaitlistConfig,

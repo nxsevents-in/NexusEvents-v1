@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { X, Camera, Type, RefreshCw, List, Settings, ExternalLink, UserCheck } from 'lucide-react';
+import { X, Camera, Type, RefreshCw, List, Settings, ExternalLink, UserCheck } from '@/lib/icons';
 import QrScanner from 'qr-scanner';
 import { toast } from 'sonner';
 

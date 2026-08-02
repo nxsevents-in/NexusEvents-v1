@@ -16,7 +16,7 @@ import {
   Settings as SettingsIcon,
   Trash2,
   Users,
-} from "lucide-react";
+} from "@/lib/icons";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";

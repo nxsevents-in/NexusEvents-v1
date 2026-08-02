@@ -7,7 +7,7 @@ import {
   FileArchive,
   FileCode,
   File as FileGeneric,
-} from 'lucide-react';
+} from '@/lib/icons';
 
 export type FileType =
   | 'pdf'

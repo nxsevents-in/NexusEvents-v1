@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
-import { Users, Calendar } from "lucide-react"
+import { Users, Calendar } from "@/lib/icons"
 import type { User as UserType } from "@supabase/supabase-js"
 import { supabase } from "@/integrations/supabase/client"
 import { Button } from "@/components/ui/button"

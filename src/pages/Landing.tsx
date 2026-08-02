@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   TicketCheck,
   Smartphone,
-} from "lucide-react";
+} from "@/lib/icons";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import LandingFooter from "@/components/LandingFooter";
 import QRCodeComponent from "@/components/QRCode";

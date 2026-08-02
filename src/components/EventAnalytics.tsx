@@ -5,7 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertCircle, TrendingUp, Users, Calendar, Clock, ArrowUpRight } from 'lucide-react';
+import { AlertCircle, TrendingUp, Users, Calendar, Clock, ArrowUpRight } from '@/lib/icons';
 import OverviewTab from './analytics/OverviewTab';
 import AttendanceTab from './analytics/AttendanceTab';
 import EngagementTab from './analytics/EngagementTab';

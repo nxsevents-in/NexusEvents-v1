@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import './App.css';
 import { DotmSquare12, loaderPlaygroundDefaults } from '@/components/ui/loader';
 import { Header } from '@/components/Header';
+import { MobileTabBar, MobileTabSpacer } from '@/components/MobileTabBar';
 
 const Landing = lazy(() => import('./pages/Landing'));
 const Auth = lazy(() => import('./pages/Auth'));
@@ -151,7 +152,9 @@ function App() {
               {/* 404 - catch-all */}
               <Route path="*" element={<NotFound />} />
             </Routes>
+            <MobileTabSpacer />
             </OnboardingGate>
+            <MobileTabBar />
           </Suspense>
         </InterestChecker>
 

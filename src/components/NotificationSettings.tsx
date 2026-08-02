@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/use-toast";
-import { Bell, BellOff, Settings, Clock, Calendar, Zap } from "lucide-react";
+import { Bell, BellOff, Settings, Clock, Calendar, Zap } from "@/lib/icons";
 import { Loader } from "@/components/ui/loader";
 import { notificationManager } from "@/utils/notifications";
 import { User as UserType } from "@supabase/supabase-js";

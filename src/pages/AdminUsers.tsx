@@ -35,7 +35,7 @@ import {
   Briefcase,
   ChevronLeft,
   ChevronRight
-} from 'lucide-react';
+} from '@/lib/icons';
 import { supabase } from '@/integrations/supabase/client';
 import { Header } from '@/components/Header';
 import { Button } from '@/components/ui/button';

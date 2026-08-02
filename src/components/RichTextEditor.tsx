@@ -3,7 +3,7 @@ import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import TextAlign from '@tiptap/extension-text-align';
-import { Bold, Italic, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, Quote } from 'lucide-react';
+import { Bold, Italic, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, Quote } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 
 interface RichTextEditorProps {

@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, XCircle, Clock, User, Calendar, Info, Tag } from "lucide-react";
+import { CheckCircle, XCircle, Clock, User, Calendar, Info, Tag } from "@/lib/icons";
 import { useToast } from "@/components/ui/use-toast";
 import {
   verifyPayment,

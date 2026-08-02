@@ -1,6 +1,6 @@
 import React from 'react';
 import { Header } from '@/components/Header';
-import { Github, Linkedin, Globe } from 'lucide-react';
+import { Github, Linkedin, Globe } from '@/lib/icons';
 
 interface TeamMember {
   name: string;

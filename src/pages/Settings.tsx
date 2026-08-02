@@ -48,7 +48,7 @@ import {
   Info,
   RotateCcw,
   CircleOff
-} from "lucide-react";
+} from "@/lib/icons";
 import { useHaptics } from '@/hooks/useHaptics';
 import { validateImageForUpload, optimizeImageForUpload } from "@/utils/nsfwDetection";
 import { Loader } from "@/components/ui/loader";

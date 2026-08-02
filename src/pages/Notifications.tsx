@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, CheckCircle, AlertCircle, Info, Clock, Check } from 'lucide-react';
+import { ArrowLeft, CheckCircle, AlertCircle, Info, Clock, Check } from '@/lib/icons';
 import { useHaptics } from '@/hooks/useHaptics';
 import { useNotificationsContext } from '@/contexts/NotificationsContext';
 import { useToast } from '@/components/ui/use-toast';
