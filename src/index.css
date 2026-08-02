@@ -5,12 +5,12 @@
 /* Drag-select highlight — brand flare orange (unlayered so it wins over Tailwind base). */
 ::selection {
     background-color: #ff5005;
-    color: #ffffff;
+    color: #000000;
     text-shadow: none;
 }
 ::-moz-selection {
     background-color: #ff5005;
-    color: #ffffff;
+    color: #000000;
     text-shadow: none;
 }
 
