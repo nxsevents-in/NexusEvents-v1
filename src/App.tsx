@@ -7,7 +7,9 @@ import { Header } from '@/components/Header';
 
 const Landing = lazy(() => import('./pages/Landing'));
 const Auth = lazy(() => import('./pages/Auth'));
+const Onboarding = lazy(() => import('./pages/Onboarding'));
 const OAuthCallback = lazy(() => import('./pages/OAuthCallback'));
+const SpotifyCallback = lazy(() => import('./pages/SpotifyCallback'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const Explore = lazy(() => import('./pages/Explore'));
 const PopularEvents = lazy(() => import('./pages/PopularEvents'));
@@ -43,6 +45,7 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 import AdminRoute from './components/AdminRoute';
 import ProtectedRoute from './components/ProtectedRoute';
 import InterestChecker from './components/InterestChecker';
+import OnboardingGate from './components/OnboardingGate';
 
 import { NotificationsProvider } from './contexts/NotificationsContext';
 import { Footer } from './components/Footer';
@@ -102,10 +105,13 @@ function App() {
             </div>
           }>
             <Header />
+            <OnboardingGate>
             <Routes>
               <Route path="/" element={<Landing />} />
               <Route path="/auth" element={<Auth />} />
+              <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
               <Route path="/oauth-callback" element={<OAuthCallback />} />
+              <Route path="/spotify/callback" element={<ProtectedRoute><SpotifyCallback /></ProtectedRoute>} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/explore" element={<Explore />} />
               <Route path="/popular" element={<PopularEvents />} />
@@ -145,6 +151,7 @@ function App() {
               {/* 404 - catch-all */}
               <Route path="*" element={<NotFound />} />
             </Routes>
+            </OnboardingGate>
           </Suspense>
         </InterestChecker>
 
