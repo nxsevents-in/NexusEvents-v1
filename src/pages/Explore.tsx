@@ -375,8 +375,8 @@ function Explore() {
                       haptic="selection"
                       className={`glass snap-start shrink-0 flex items-center gap-2 rounded-full pl-2.5 pr-3.5 h-10 ${isInterest ? 'text-[#9281f7]' : 'text-[#f0f0f0]'}`}
                     >
-                      <span className={`grid place-items-center h-6 w-6 rounded-full ${isInterest ? 'bg-[#9281f7]/15' : 'bg-white/5'}`}>
-                        <Icon className="h-[15px] w-[15px]" />
+                      <span className="grid h-6 w-6 place-items-center rounded-full bg-white/5">
+                        <Icon className="h-[15px] w-[15px] text-[#a1a4a5]" />
                       </span>
                       <span className="text-[13px] font-medium whitespace-nowrap">{name}</span>
                     </Pressable>
@@ -457,7 +457,7 @@ function Explore() {
                     {/* At your university */}
                     <div className="nexus-glass-cell p-5 sm:p-7 lg:col-span-7">
                       <div className="flex items-center gap-2.5">
-                        <div className="grid h-9 w-9 place-items-center rounded-full bg-[#9281f7]/15 text-[#9281f7]">
+                        <div className="grid h-9 w-9 place-items-center rounded-full bg-white/5 text-[#a1a4a5]">
                           <Building2 weight="duotone" className="h-5 w-5" />
                         </div>
                         <div>
@@ -511,7 +511,7 @@ function Explore() {
                     {/* Browse by place */}
                     <div className="nexus-glass-cell p-5 sm:p-7 lg:col-span-5">
                       <div className="flex items-center gap-2.5">
-                        <div className="grid h-9 w-9 place-items-center rounded-full bg-[#3b9eff]/15 text-[#3b9eff]">
+                        <div className="grid h-9 w-9 place-items-center rounded-full bg-white/5 text-[#a1a4a5]">
                           <MapPin weight="duotone" className="h-5 w-5" />
                         </div>
                         <div>
@@ -531,7 +531,7 @@ function Explore() {
                                 onClick={() => setSearchQuery(name)}
                                 className="glass-interactive flex aspect-[16/10] flex-col justify-between rounded-[13px] p-3 text-left"
                               >
-                                <MapPin weight="fill" className="h-4 w-4 text-[#3b9eff]" />
+                                <MapPin weight="fill" className="h-4 w-4 text-[#a1a4a5]" />
                                 <div>
                                   <p className="line-clamp-1 text-[14px] font-semibold text-[#f0f0f0]">{name}</p>
                                   <p className="text-[11px] text-[#a1a4a5]">{count} event{count !== 1 ? 's' : ''}</p>
@@ -547,7 +547,7 @@ function Explore() {
                     <div className="nexus-glass-cell p-5 sm:p-7 lg:col-span-12">
                       <div className="mb-5 flex items-center justify-between">
                         <div className="flex items-center gap-2.5">
-                          <div className="grid h-9 w-9 place-items-center rounded-full bg-[#3ad389]/15 text-[#3ad389]">
+                          <div className="grid h-9 w-9 place-items-center rounded-full bg-white/5 text-[#a1a4a5]">
                             <Compass weight="duotone" className="h-5 w-5" />
                           </div>
                           <div>
